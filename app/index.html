@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f6feb">
+<title>MarQlator</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1c2330;--sub:#6b7686;--line:#d9dee6;--acc:#1f6feb;--accfg:#fff;--warn:#d1242f}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b212b;--fg:#e8ecf2;--sub:#8f9aab;--line:#323b49;--acc:#4c8dff;--accfg:#06101f;--warn:#ff7b72}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,"Yu Gothic UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:720px;margin:0 auto;padding:10px 16px 80px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
+.top h1{font-size:18px;margin:0}
+.top label{font-size:13px;color:var(--sub);display:flex;gap:6px;align-items:center}
+select,input[type=text]{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;position:relative}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:16px;padding:5px 12px;cursor:pointer;white-space:nowrap}
+.chip.cur{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.chip.add{font-weight:700}
+#stage{touch-action:pan-y;min-height:60vh}
+@keyframes inR{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes inL{from{transform:translateX(-40px);opacity:0}to{transform:none;opacity:1}}
+#view.sr{animation:inR .22s ease-out}
+#view.sl{animation:inL .22s ease-out}
+.head{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.badge{flex:none;font-size:12px;color:var(--acc);border:1px solid var(--acc);border-radius:12px;padding:2px 9px}
+.head input{flex:1;min-width:0;font-weight:700;font-size:16px}
+.iconbtn{flex:none;border:0;background:none;color:var(--sub);font-size:20px;padding:4px 8px;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--sub);position:relative}
+.f input,.f select{font-size:17px;text-align:right}
+.f select{text-align:left}
+.f i{position:absolute;right:8px;bottom:8px;font-style:normal;font-size:12px;pointer-events:none}
+.f input[data-unit]{padding-right:2.6em}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+th{font-size:12px;color:var(--sub);font-weight:400;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+th:first-child{text-align:center}
+td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.n{width:2.2em;text-align:center;color:var(--sub);font-size:13px}
+td.p input{width:100%;font-size:19px;text-align:right;border:1px solid transparent;background:transparent;padding:8px 6px}
+td.p input:focus{border-color:var(--acc);outline:0;background:var(--bg)}
+input.bad{color:var(--warn)}
+td.c{text-align:right;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:10px}
+td.o{text-align:right;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:8px}
+td.r{text-align:right;color:var(--sub);font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.x{width:2.2em;text-align:center}
+td.x button{border:0;background:none;color:var(--sub);font-size:18px;padding:6px;cursor:pointer}
+tr.base td{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.big{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.big span{color:var(--sub);font-size:14px}
+.big b{font-size:24px;font-variant-numeric:tabular-nums}
+.big.sm b{font-size:18px}
+.dia{width:100%;height:auto;color:var(--fg);display:block}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+button.b{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:9px 14px;cursor:pointer}
+button.b.main{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.hint{color:var(--sub);font-size:12px;line-height:1.6}
+.empty{color:var(--sub);text-align:center;padding:14px 0;font-size:14px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast.on{opacity:.92}
+#kb{display:none;position:fixed;left:0;right:0;top:0;z-index:8;gap:8px;padding:6px 10px;background:var(--card);border-top:1px solid var(--line);justify-content:center}
+#kb button{flex:1;max-width:90px;font:inherit;font-size:20px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 0;touch-action:manipulation}
+@media (pointer:coarse){#kb.on{display:flex}}
+#pad{display:none;position:fixed;z-index:7;width:208px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.28);user-select:none;-webkit-user-select:none}
+#pad.on{display:block}
+#padh{cursor:move;padding:6px 6px 6px 12px;font-size:12px;color:var(--sub);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+#padh button{border:0;background:none;color:var(--sub);font-size:16px;cursor:pointer;padding:0 6px}
+#padKeys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px}
+#padKeys button{font:inherit;font-size:19px;height:44px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;cursor:pointer}
+#padKeys button:hover{border-color:var(--acc)}
+#padKeys button:active{background:var(--acc);color:var(--accfg)}
+#padKeys .op{color:var(--acc)}
+#padKeys .w2{grid-column:span 2}
+#padKeys .go{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-size:16px}
+@media (pointer:coarse){#pad,#padBtn{display:none!important}}
+.nav{display:none}
+@media (hover:hover) and (pointer:fine){
+  main{padding-inline:52px}
+  .nav{display:flex;position:fixed;top:50%;width:40px;height:64px;margin-top:-32px;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;font-size:22px;cursor:pointer;opacity:.9;z-index:5}
+  .nav:hover:not(:disabled){border-color:var(--acc);color:var(--acc)}
+  .nav:disabled{opacity:.25;cursor:default}
+  #prev{left:max(4px,calc(50% - 358px))}
+  #next{right:max(4px,calc(50% - 358px))}
+}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:16px;max-width:420px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{font-size:16px;margin:0 0 10px}
+.opt{display:block;width:100%;text-align:left;font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.opt b{display:block;font-size:16px}
+.opt span{font-size:12px;color:var(--sub)}
+.opt:hover{border-color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>MarQlator<small style="font-weight:400;color:var(--sub);font-size:12px;margin-left:8px">ケガキ計算</small></h1>
+    <button class="b" id="padBtn" style="margin-left:auto;padding:4px 12px;font-size:14px">テンキー</button>
+    <label>小数 <select id="dec"><option value="0">0桁</option><option value="1">1桁</option><option value="2">2桁</option><option value="3">3桁</option></select></label>
+  </div>
+  <div id="chips"></div>
+  <div id="stage"><div id="view"></div></div>
+</main>
+<button class="nav" id="prev" title="前のシート">‹</button>
+<button class="nav" id="next" title="次のシート">›</button>
+
+<dialog id="dlg">
+  <h2>追加するシートの種類</h2>
+  <div id="opts"></div>
+  <button class="b" id="dlgClose" style="width:100%">キャンセル</button>
+</dialog>
+<div id="pad"><div id="padh"><span>テンキー</span><button id="padClose" title="閉じる">×</button></div>
+  <div id="padKeys">
+    <button data-ins="7">7</button><button data-ins="8">8</button><button data-ins="9">9</button><button data-ins="⌫" class="op">⌫</button>
+    <button data-ins="4">4</button><button data-ins="5">5</button><button data-ins="6">6</button><button data-ins="±" class="op">±</button>
+    <button data-ins="1">1</button><button data-ins="2">2</button><button data-ins="3">3</button><button data-ins="+" class="op">＋</button>
+    <button data-ins="0">0</button><button data-ins=".">.</button><button data-ins="-" class="op">−</button><button data-ins="x" class="op">×</button>
+    <button data-ins="C" class="op w2">C</button><button data-ins="↵" class="go w2">Enter ↵</button>
+  </div></div>
+<div id="kb"><button data-ins="±">±</button><button data-ins="-">−</button><button data-ins="+">＋</button><button data-ins="x">×</button></div>
+<dialog id="cdlg">
+  <p id="cmsg" style="margin:0 0 14px;font-size:16px;line-height:1.5"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button class="b" id="cno">キャンセル</button>
+    <button class="b main" id="cyes" style="background:var(--warn);border-color:var(--warn);color:#fff">削除</button>
+  </div>
+</dialog>
+<div id="toast"></div>
+
+<script>
+const KEY="kegaki-calc-v2";
+const TYPES={
+  pitch:{label:"累積ピッチ",desc:"図面のピッチを順に入れて、基準からの位置を出す"},
+  equal:{label:"等ピッチ",desc:"全長の等分・区画の中心・ピッチ×点数の位置を出す"},
+  circle:{label:"円周割り",desc:"PCD上の等分位置を、角度・XY座標・弦長で出す"},
+  coord:{label:"座標",desc:"X・Yのピッチ(または座標)から、座標と対角寸法・角度を出す"},
+  diag:{label:"対角",desc:"X・Y、または対角1・対角2と角度(既定90°)から、残りを出す"}
+};
+const blank=n=>Array.from({length:n},()=>"");
+const blank2=n=>Array.from({length:n},()=>["",""]);
+function newData(t){
+  if(t==="pitch")return {start:"0",rev:true,rows:blank(5)};
+  if(t==="equal")return {mode:"div",x0:"0",L:"",n:"",a:"0",b:"0",p:""};
+  if(t==="circle")return {pcd:"",n:"",ang:"0",cx:"0",cy:"0",dir:"ccw"};
+  if(t==="diag")return {X:"",Y:"",D1:"",D2:"",T:"90"};
+  return {mode:"pitch",x0:"0",y0:"0",rows:blank2(5)};
+}
+function newSheet(t){
+  const c=st.sheets.filter(s=>s.type===t).length+1;
+  return {type:t,name:TYPES[t].label+" "+c,data:newData(t)};
+}
+let st={dec:1,cur:0,sheets:[]};
+try{
+  const s=JSON.parse(localStorage.getItem(KEY));
+  if(s&&Array.isArray(s.sheets)&&s.sheets.length)st=Object.assign(st,s);
+  else{
+    // 旧版(累積ピッチのみ)からの引き継ぎ
+    const o=JSON.parse(localStorage.getItem("kegaki-pitch-v1"));
+    if(o&&Array.isArray(o.rows)){st.dec=o.dec??1;st.sheets=[{type:"pitch",name:"累積ピッチ 1",data:{start:o.start||"0",rev:o.rev!==false,rows:o.rows}}]}
+  }
+}catch(e){}
+if(!st.sheets.length)st.sheets=[newSheet("pitch")];
+st.cur=Math.min(Math.max(0,st.cur|0),st.sheets.length-1);
+
+const $=s=>document.querySelector(s);
+const view=$("#view"),chips=$("#chips");
+const cur=()=>st.sheets[st.cur];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),1400)}
+
+// ブラウザ標準のconfirmの代わり
+function ask(msg,okLabel){
+  return new Promise(res=>{
+    const d=$("#cdlg");
+    $("#cmsg").textContent=msg;$("#cyes").textContent=okLabel||"削除";
+    const done=v=>{d.removeEventListener("close",onClose);$("#cyes").onclick=$("#cno").onclick=null;if(d.open)d.close();res(v)};
+    const onClose=()=>done(false);
+    d.addEventListener("close",onClose);
+    $("#cyes").onclick=()=>done(true);
+    $("#cno").onclick=()=>done(false);
+    d.showModal();$("#cno").focus();
+  });
+}
+
+/* ---------- 数値 ---------- */
+const norm=s=>String(s).replace(/[０-９．＋－ー−]/g,c=>c==="．"?".":c==="＋"?"+":/[－ー−]/.test(c)?"-":String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[×＊*]/g,"x").replace(/,/g,".").trim();
+// 足し引きの式を数値に。空→null、不正→NaN
+function val(s){
+  s=norm(s).replace(/\s+/g,"");
+  if(s==="")return null;
+  if(!/^[+-]?\d*\.?\d+([+-]\d*\.?\d+)*$/.test(s))return NaN;
+  return s.match(/[+-]?\d*\.?\d+/g).reduce((a,t)=>a+parseFloat(t),0);
+}
+const num=s=>{const v=val(s);return v===null||isNaN(v)?null:v};
+function fmt(n){
+  if(n==null||!isFinite(n))return "";
+  let t=(Math.round(n*1e6)/1e6).toFixed(st.dec);
+  if(/^-0(\.0*)?$/.test(t))t=t.slice(1);
+  return t;
+}
+const fmtA=n=>String(Math.round(n*1000)/1000);
+// 「100x5」「100 50 50」を行に展開
+function expand(s){
+  s=norm(s);let m;
+  if((m=s.match(/^([\d.+\-]+)\s*x\s*(\d+)$/))){
+    const v=val(m[1]),c=+m[2];
+    if(v!==null&&!isNaN(v)&&c>=1&&c<=200)return Array(c).fill(m[1]);
+  }
+  if(/[\s;]/.test(s)&&!/[+\-]\s|\s[+\-]/.test(s)){
+    const p=s.split(/[\s;]+/).filter(Boolean);
+    if(p.length>1&&p.every(x=>{const v=val(x);return v!==null&&!isNaN(v)}))return p;
+  }
+  return null;
+}
+
+/* ---------- 部品 ---------- */
+const field=(label,k,v,unit,ph)=>`<label class="f"><span>${label}</span><input type="text" inputmode="decimal" autocomplete="off" data-k="${k}"${unit?' data-unit':''} value="${esc(v)}" placeholder="${ph||""}">${unit?`<i>${unit}</i>`:""}</label>`;
+const select=(label,k,v,opts)=>`<label class="f"><span>${label}</span><select data-k="${k}">${opts.map(([a,t])=>`<option value="${a}"${a===v?" selected":""}>${t}</option>`).join("")}</select></label>`;
+const tsv=rows=>rows.map(r=>r.join("\t")).join("\n");
+
+function svgLine(pts,ends){
+  if(pts.length<1)return "";
+  const W=640,H=120,pad=36,Y=60;
+  const all=pts.map(p=>p.v).concat(ends||[]);
+  const mn=Math.min(...all),mx=Math.max(...all),span=mx-mn||1;
+  const X=v=>pad+(v-mn)/span*(W-2*pad);
+  const fs=pts.length>16?9:12;
+  let s=`<svg class="dia" viewBox="0 0 ${W} ${H}"><line x1="${X(mn)}" y1="${Y}" x2="${X(mx)}" y2="${Y}" stroke="currentColor" stroke-width="2" opacity=".35"/>`;
+  (ends||[]).forEach(v=>{s+=`<line x1="${X(v)}" y1="${Y-16}" x2="${X(v)}" y2="${Y+16}" stroke="currentColor" stroke-width="2" opacity=".35"/>`});
+  pts.forEach((p,i)=>{
+    const up=i%2===0,x=X(p.v);
+    s+=`<line x1="${x}" y1="${up?Y-12:Y}" x2="${x}" y2="${up?Y:Y+12}" stroke="var(--acc)" stroke-width="2"/>`+
+       `<circle cx="${x}" cy="${Y}" r="3.5" fill="var(--acc)"/>`+
+       `<text x="${x}" y="${up?Y-20:Y+30}" text-anchor="middle" font-size="${fs}" fill="currentColor">${fmt(p.v)}</text>`+
+       `<text x="${x}" y="${up?Y-34:Y+44}" text-anchor="middle" font-size="10" fill="var(--sub)">${p.t}</text>`;
+  });
+  return s+"</svg>";
+}
+function svgCircle(R,cx,cy,pts){
+  const W=340,C=170,k=118/R;
+  let s=`<svg class="dia" viewBox="0 0 ${W} ${W}" style="max-width:380px;margin:0 auto">`;
+  s+=`<line x1="10" y1="${C}" x2="${W-10}" y2="${C}" stroke="currentColor" stroke-dasharray="4 4" opacity=".3"/><line x1="${C}" y1="10" x2="${C}" y2="${W-10}" stroke="currentColor" stroke-dasharray="4 4" opacity=".3"/>`;
+  s+=`<text x="${W-8}" y="${C-5}" text-anchor="end" font-size="10" fill="var(--sub)">X</text><text x="${C+5}" y="18" font-size="10" fill="var(--sub)">Y</text>`;
+  s+=`<circle cx="${C}" cy="${C}" r="${R*k}" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".5"/>`;
+  s+=`<path d="M${pts.map(p=>(C+(p.x-cx)*k).toFixed(1)+" "+(C-(p.y-cy)*k).toFixed(1)).join("L")}${pts.length>2?"Z":""}" fill="none" stroke="var(--acc)" stroke-width="1" opacity=".35"/>`;
+  pts.forEach((p,i)=>{
+    const x=C+(p.x-cx)*k,y=C-(p.y-cy)*k,r=p.th*Math.PI/180;
+    const lx=C+(R*k+14)*Math.cos(r),ly=C-(R*k+14)*Math.sin(r)+4;
+    s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i===0?6:4}" fill="var(--acc)"/>`+
+       `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="${pts.length>24?8:12}" fill="currentColor">${i+1}</text>`;
+  });
+  return s+"</svg>";
+}
+function svgXY(pts,box,ref){
+  const W=600,H=300,pad=34;
+  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+  const x0=Math.min(...xs),y0=Math.min(...ys),sx=Math.max(...xs)-x0,sy=Math.max(...ys)-y0;
+  let k=Math.min(sx>0?(W-2*pad)/sx:Infinity,sy>0?(H-2*pad)/sy:Infinity);if(!isFinite(k))k=1;
+  const ox=(W-sx*k)/2,oy=(H-sy*k)/2;
+  const X=p=>(ox+(p.x-x0)*k).toFixed(1),Y=p=>(H-oy-(p.y-y0)*k).toFixed(1);
+  let s=`<svg class="dia" viewBox="0 0 ${W} ${H}">`;
+  if(box==="prev"||box==="zero"){
+    const lab=pts.length<=9;
+    pts.forEach((p,i)=>{
+      if(!i)return;
+      const q=box==="prev"?pts[i-1]:ref;
+      if(q===p)return;
+      const ax=+X(q),ay=+Y(q),bx=+X(p),by=+Y(p);
+      s+=`<rect x="${Math.min(ax,bx)}" y="${Math.min(ay,by)}" width="${Math.abs(bx-ax)}" height="${Math.abs(by-ay)}" fill="var(--acc)" fill-opacity=".05" stroke="var(--acc)" stroke-width="1.2" stroke-dasharray="5 4" opacity=".75"/>`+
+         `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--acc)" stroke-width="1.2" stroke-dasharray="5 4" opacity=".75"/>`;
+      if(lab){
+        const dx=Math.abs(p.x-q.x),dy=Math.abs(p.y-q.y);
+        if(dx>0)s+=`<text x="${(ax+bx)/2}" y="${Math.max(ay,by)+13}" text-anchor="middle" font-size="10" fill="var(--sub)">${fmt(dx)}</text>`;
+        if(dy>0)s+=`<text x="${Math.max(ax,bx)+5}" y="${(ay+by)/2+4}" font-size="10" fill="var(--sub)">${fmt(dy)}</text>`;
+      }
+    });
+  }
+  s+=`<path d="M${pts.map(p=>X(p)+" "+Y(p)).join("L")}" fill="none" stroke="var(--acc)" stroke-width="1.2" opacity=".4"/>`;
+  pts.forEach((p,i)=>{
+    s+=i===0?`<rect x="${+X(p)-5}" y="${+Y(p)-5}" width="10" height="10" fill="currentColor" opacity=".7"/>`:`<circle cx="${X(p)}" cy="${Y(p)}" r="4" fill="var(--acc)"/>`;
+    s+=`<text x="${+X(p)+8}" y="${+Y(p)-8}" font-size="12" fill="currentColor">${p.t}</text>`;
+  });
+  return s+"</svg>";
+}
+
+/* ---------- 各シート ---------- */
+let lastTsv="";
+function rPitch(d){
+  const s=num(d.start)??0;
+  let acc=s;const cums=[],ok=[];
+  d.rows.forEach(v=>{const x=val(v);const good=x!==null&&!isNaN(x);if(good)acc+=x;ok.push(good);cums.push(acc)});
+  const last=acc,pts=[{v:s,t:"基準"}],rows=[];
+  d.rows.forEach((v,i)=>{if(ok[i]){pts.push({v:cums[i],t:String(i+1)});rows.push([i+1,fmt(cums[i]),fmt(last-cums[i])])}});
+  lastTsv=tsv(rows.map(r=>[r[0],r[1]]));
+  const trs=d.rows.map((v,i)=>`<tr><td class="n">${i+1}</td><td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="r:${i}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td><td class="c">${ok[i]?fmt(cums[i]):""}</td>${d.rev?`<td class="r">${ok[i]?fmt(last-cums[i]):""}</td>`:""}<td class="x"><button data-act="delrow" data-i="${i}" tabindex="-1" title="この行を削除">×</button></td></tr>`).join("");
+  return `<div class="card grid">${field("基準位置","start",d.start,"mm")}
+      <label class="chk" style="align-self:end"><input type="checkbox" data-k="rev"${d.rev?" checked":""}> 反対側からも表示</label></div>
+    <table><thead><tr><th>#</th><th>ピッチ</th><th>累積(基準から)</th>${d.rev?"<th>反対側から</th>":""}<th></th></tr></thead>
+    <tbody><tr class="base"><td class="n">0</td><td class="p" style="text-align:right;color:var(--sub);padding-right:12px">基準</td><td class="c">${fmt(s)}</td>${d.rev?'<td class="r"></td>':""}<td class="x"></td></tr>${trs}</tbody></table>
+    <div class="card big"><span>全長(基準→最後)</span><b>${fmt(last)} mm</b></div>
+    <div class="card">${pts.length>1?svgLine(pts):'<div class="empty">ピッチを入れると図が出ます</div>'}</div>
+    <div class="btns"><button class="b main" data-act="addrow">＋ 行を追加</button><button class="b" data-act="copy">累積をコピー</button><button class="b" data-act="clear">全消去</button></div>
+    <p class="hint">Enterで次の行へ。空の行でBackspaceを押すとその行を削除。<b>25+30</b> の足し算、<b>100x5</b>(100を5行)、スペース区切りの貼り付け(100 50 50)が使えます。</p>`;
+}
+function rEqual(d){
+  const x0=num(d.x0)??0,a=num(d.a)??0,b=num(d.b)??0,L=num(d.L),p=num(d.p);
+  const n=Math.min(500,Math.floor(num(d.n)||0));
+  let pos=[],pitch=null,ends=null;
+  if(d.mode==="div"&&L!=null&&n>=2){pitch=(L-a-b)/(n-1);for(let i=0;i<n;i++)pos.push(x0+a+i*pitch);ends=[x0,x0+L]}
+  else if(d.mode==="cell"&&L!=null&&n>=1){pitch=L/n;for(let i=0;i<n;i++)pos.push(x0+(i+.5)*pitch);ends=[x0,x0+L]}
+  else if(d.mode==="pitch"&&p!=null&&n>=1){pitch=p;for(let i=0;i<n;i++)pos.push(x0+a+i*p)}
+  const rows=pos.map((v,i)=>[i+1,fmt(v),i?fmt(v-pos[i-1]):""]);
+  lastTsv=tsv(rows.map(r=>[r[0],r[1]]));
+  const modes=[["div","全長を等分(両端に点)"],["cell","全長をn区画に分けて中心"],["pitch","ピッチ×点数"]];
+  let f=select("計算方法","mode",d.mode,modes)+field("始点位置","x0",d.x0,"mm");
+  if(d.mode==="div")f+=field("全長","L",d.L,"mm")+field("点数","n",d.n,"")+field("始端オフセット","a",d.a,"mm")+field("終端オフセット","b",d.b,"mm");
+  else if(d.mode==="cell")f+=field("全長","L",d.L,"mm")+field("区画数","n",d.n,"");
+  else f+=field("始端オフセット","a",d.a,"mm")+field("ピッチ","p",d.p,"mm")+field("点数","n",d.n,"");
+  const warn=d.mode==="div"&&L!=null&&n===1?'<div class="empty">点数は2以上にしてください</div>':"";
+  return `<div class="card grid">${f}</div>
+    <div class="card big"><span>ピッチ</span><b>${pitch==null?"–":fmt(pitch)+" mm"}</b></div>${warn}
+    ${pos.length?`<table><thead><tr><th>#</th><th>位置(基準から)</th><th>前の点との間隔</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="n">${r[0]}</td><td class="c">${r[1]}</td><td class="r">${r[2]}</td></tr>`).join("")}</tbody></table>
+    <div class="card">${svgLine(pos.map((v,i)=>({v,t:String(i+1)})),ends)}</div>`:'<div class="empty">数値を入れると結果と図が出ます</div>'}
+    <div class="btns"><button class="b" data-act="copy">位置をコピー</button><button class="b" data-act="clear">入力をリセット</button></div>
+    <p class="hint">オフセットは、始点位置から最初の点・全長の終端から最後の点までの距離です。「全長を等分」は<b>(全長−始端−終端)÷(点数−1)</b>がピッチです。</p>`;
+}
+function rCircle(d){
+  const R0=num(d.pcd),n=Math.min(360,Math.floor(num(d.n)||0)),ang=num(d.ang)??0,cx=num(d.cx)??0,cy=num(d.cy)??0;
+  const sg=d.dir==="cw"?-1:1;
+  let pts=[],R=null;
+  if(R0!=null&&R0>0&&n>=1){
+    R=R0/2;
+    for(let i=0;i<n;i++){
+      const th=ang+sg*360*i/n,r=th*Math.PI/180;
+      pts.push({th,x:cx+R*Math.cos(r),y:cy+R*Math.sin(r),ch:2*R*Math.sin(Math.PI*i/n)});
+    }
+  }
+  const rows=pts.map((p,i)=>[i+1,fmtA(((p.th%360)+360)%360),fmt(p.x),fmt(p.y),fmt(p.ch)]);
+  lastTsv=tsv([["#","角度","X","Y","点1からの弦"]].concat(rows));
+  return `<div class="card grid">${field("PCD(直径)","pcd",d.pcd,"mm")}${field("等分数","n",d.n,"")}
+    ${field("開始角度(点1)","ang",d.ang,"°")}${select("回る向き","dir",d.dir,[["ccw","反時計回り"],["cw","時計回り"]])}
+    ${field("中心 X","cx",d.cx,"mm")}${field("中心 Y","cy",d.cy,"mm")}</div>
+    ${pts.length?`<div class="card big sm"><span>中心角</span><b>${fmtA(360/n)}°</b></div>
+    <div class="card big sm"><span>隣り合う点の間隔(弦)</span><b>${n>1?fmt(2*R*Math.sin(Math.PI/n))+" mm":"–"}</b></div>
+    <div class="card">${svgCircle(R,cx,cy,pts)}</div>
+    <table><thead><tr><th>#</th><th>角度°</th><th>X</th><th>Y</th><th>点1からの弦</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="n">${r[0]}</td><td class="o">${r[1]}</td><td class="o">${r[2]}</td><td class="o">${r[3]}</td><td class="r">${r[4]}</td></tr>`).join("")}</tbody></table>`:'<div class="empty">PCDと等分数を入れると結果と図が出ます</div>'}
+    <div class="btns"><button class="b" data-act="copy">表をコピー</button><button class="b" data-act="clear">入力をリセット</button></div>
+    <p class="hint">角度は右(3時)方向を0°とします。X・Yは中心からの値で、中心座標を入れるとその分ずれます。弦長はコンパスやスケールで点1から測る寸法です。</p>`;
+}
+function rCoord(d){
+  const abs=d.mode==="abs",x0=num(d.x0)??0,y0=num(d.y0)??0;
+  let px=x0,py=y0;
+  const pts=[{x:x0,y:y0,t:"0"}],outs=[];
+  d.rows.forEach((r,i)=>{
+    if(r[0].trim()===""&&r[1].trim()===""){outs.push(null);return}
+    const a=num(r[0]),b=num(r[1]);
+    const x=abs?(a??px):px+(a??0),y=abs?(b??py):py+(b??0);
+    outs.push({x,y,dx:x-px,dy:y-py});
+    pts.push({x,y,t:String(i+1)});
+    px=x;py=y;
+  });
+  // 対角・角度の基準点(既定は点0。行番号で指定)
+  const refN=String(Math.floor(num(d.ref)??0));
+  const R=pts.find(p=>p.t===refN)||pts[0];
+  const ang=(dx,dy)=>(dx===0&&dy===0)?"":fmtA(Math.atan2(dy,dx)*180/Math.PI);
+  const dist=[];
+  outs.forEach((o,i)=>{if(o)dist.push([i+1,fmt(Math.hypot(o.dx,o.dy)),ang(o.dx,o.dy),
+    (o.x===R.x&&o.y===R.y)?"":fmt(Math.hypot(o.x-R.x,o.y-R.y)),ang(o.x-R.x,o.y-R.y)])});
+  lastTsv=tsv([["#","X","Y"]].concat(outs.map((o,i)=>o?[i+1,fmt(o.x),fmt(o.y)]:null).filter(Boolean)));
+  const inp=(i,j,v)=>`<td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="c:${i}:${j}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td>`;
+  const trs=d.rows.map((r,i)=>{
+    const o=outs[i];
+    return `<tr><td class="n">${i+1}</td>${inp(i,0,r[0])}${inp(i,1,r[1])}<td class="o">${o?fmt(abs?o.dx:o.x):""}</td><td class="o">${o?fmt(abs?o.dy:o.y):""}</td><td class="x"><button data-act="delrow" data-i="${i}" tabindex="-1" title="この行を削除">×</button></td></tr>`;
+  }).join("");
+  const h1=abs?["X","Y","ΔX","ΔY"]:["ΔX(ピッチ)","ΔY(ピッチ)","X","Y"];
+  return `<div class="card grid">${select("入力するもの","mode",d.mode,[["pitch","X・Yのピッチ"],["abs","X・Yの座標"]])}${field("基準点 X","x0",d.x0,"mm")}${field("基準点 Y","y0",d.y0,"mm")}</div>
+    <table><thead><tr><th>#</th><th>${abs?"X":"ΔX"}</th><th>${abs?"Y":"ΔY"}</th><th>${abs?"ΔX":"X"}</th><th>${abs?"ΔY":"Y"}</th><th></th></tr></thead>
+    <tbody><tr class="base"><td class="n">0</td><td class="p" style="text-align:right;color:var(--sub);padding-right:12px">基準</td><td></td><td class="o">${fmt(x0)}</td><td class="o">${fmt(y0)}</td><td class="x"></td></tr>${trs}</tbody></table>
+    ${pts.length>1?`<div class="card">${svgXY(pts,d.box||"prev",R)}<div class="grid" style="margin-top:8px">${select("対角の四角(破線)","box",d.box||"prev",[["prev","前の点から"],["zero","基準点から"],["off","表示しない"]])}${field("対角・角度の基準点(行番号)","ref",d.ref||"0","")}</div></div>
+    <table><thead><tr><th>#</th><th>前の点から<br>対角</th><th>角度°</th><th>点${esc(R.t)}から<br>対角</th><th>角度°</th></tr></thead><tbody>${dist.map(r=>`<tr><td class="n">${r[0]}</td><td class="o">${r[1]}</td><td class="r">${r[2]}</td><td class="o">${r[3]}</td><td class="r">${r[4]}</td></tr>`).join("")}</tbody></table>
+    <p class="hint" style="margin:-4px 0 12px">角度は右(+X)方向を0°、上(+Y)方向を90°とします。対角から座標を求めたいときは「対角」シートを使います。</p>`:'<div class="empty">値を入れると図と対角寸法が出ます</div>'}
+    <div class="btns"><button class="b main" data-act="addrow">＋ 行を追加</button><button class="b" data-act="copy">座標をコピー</button><button class="b" data-act="clear">全消去</button></div>
+    <p class="hint">「ピッチ」はX・Yそれぞれの寸法を点ごとに入れると、累積した座標になります(空欄は0)。「座標」は図面のX・Yをそのまま入れると、前の点からの差が出ます。列内の <b>100x3</b> や スペース区切りの貼り付けも使えます。</p>`;
+}
+function svgQuad(v,sides,diags){
+  // v: 4頂点 [x,y](順に結ぶ)、sides: 各辺の文字、diags: 対角線の文字[v0-v2, v1-v3]
+  const W=420,H=280,pad=46;
+  const xs=v.map(p=>p[0]),ys=v.map(p=>p[1]);
+  const mnx=Math.min(...xs),mny=Math.min(...ys),sx=Math.max(...xs)-mnx,sy=Math.max(...ys)-mny;
+  let k=Math.min(sx>0?(W-2*pad)/sx:Infinity,sy>0?(H-2*pad)/sy:Infinity);if(!isFinite(k))k=1;
+  const ox=(W-sx*k)/2-mnx*k,oy=(H+sy*k)/2+mny*k;
+  const P=v.map(p=>[ox+p[0]*k,oy-p[1]*k]);
+  const cx=P.reduce((a,p)=>a+p[0],0)/4,cy=P.reduce((a,p)=>a+p[1],0)/4;
+  let s=`<svg class="dia" viewBox="0 0 ${W} ${H}" style="max-width:460px;margin:0 auto">`;
+  s+=`<path d="M${P.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join("L")}Z" fill="var(--acc)" fill-opacity=".06" stroke="var(--acc)" stroke-width="1.6"/>`;
+  [[0,2],[1,3]].forEach(([a,b],i)=>{
+    s+=`<line x1="${P[a][0].toFixed(1)}" y1="${P[a][1].toFixed(1)}" x2="${P[b][0].toFixed(1)}" y2="${P[b][1].toFixed(1)}" stroke="var(--acc)" stroke-width="1.2" stroke-dasharray="5 4"/>`;
+    const t=i?0.3:0.7,lx=P[a][0]+(P[b][0]-P[a][0])*t,ly=P[a][1]+(P[b][1]-P[a][1])*t;
+    s+=`<text x="${lx.toFixed(1)}" y="${(ly-6).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--acc)">${diags[i]}</text>`;
+  });
+  P.forEach((p,i)=>{
+    const q=P[(i+1)%4],mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;
+    let dx=mx-cx,dy=my-cy;const l=Math.hypot(dx,dy)||1;
+    s+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="var(--acc)"/>`;
+    s+=`<text x="${(mx+dx/l*14).toFixed(1)}" y="${(my+dy/l*14+4).toFixed(1)}" text-anchor="middle" font-size="12" fill="currentColor">${sides[i]}</text>`;
+  });
+  return s+"</svg>";
+}
+function rDiag(d){
+  const n={X:num(d.X),Y:num(d.Y),D1:num(d.D1),D2:num(d.D2)};
+  const T=num(d.T)??90;
+  const hasXY=n.X!=null&&n.Y!=null,hasDD=n.D1!=null&&n.D2!=null;
+  const r=Math.PI/180;
+  let res=null,msg="",note="";
+  if(hasXY){
+    const D=Math.hypot(n.X,n.Y),hi=Math.max(Math.abs(n.X),Math.abs(n.Y)),lo=Math.min(Math.abs(n.X),Math.abs(n.Y));
+    res={X:n.X,Y:n.Y,D1:D,D2:D,T:2*Math.atan2(lo,hi)/r,rect:true};
+    note="X・Yから(長方形として)";
+  }else if(hasDD){
+    const h1=n.D1/2,h2=n.D2/2,c=Math.cos(T*r);
+    const a=Math.sqrt(Math.max(0,h1*h1+h2*h2-2*h1*h2*c)),b=Math.sqrt(Math.max(0,h1*h1+h2*h2+2*h1*h2*c));
+    res={X:Math.max(a,b),Y:Math.min(a,b),D1:n.D1,D2:n.D2,T,rect:false,a,b};
+    note="対角1・対角2・角度から(2本が互いの中点で交わる四角形)";
+  }else if((n.X!=null)!==(n.Y!=null)&&(n.D1!=null||n.D2!=null)){
+    const D=n.D1??n.D2,s=n.X??n.Y;
+    if(Math.abs(s)>D)msg="辺が対角より大きくなっています";
+    else{
+      const o=Math.sqrt(D*D-s*s),hi=Math.max(Math.abs(s),o),lo=Math.min(Math.abs(s),o);
+      res={X:n.X!=null?s:o,Y:n.Y!=null?s:o,D1:D,D2:D,T:2*Math.atan2(lo,hi)/r,rect:true};
+      note="辺と対角から(長方形として)";
+    }
+  }else msg="X・Y、または対角1・対角2(と角度)を入れてください。辺1つ+対角1つでも計算できます";
+  if(res&&res.rect&&hasXY&&(n.D1!=null||n.D2!=null))res.diff=[n.D1!=null?n.D1-res.D1:null,n.D2!=null?n.D2-res.D2:null];
+  lastTsv=res?tsv([["X",fmt(res.X)],["Y",fmt(res.Y)],["対角1",fmt(res.D1)],["対角2",fmt(res.D2)],["角度",fmtA(res.T)]]):"";
+  let fig="";
+  if(res){
+    let v,sides;
+    if(res.rect){v=[[0,0],[res.X,0],[res.X,res.Y],[0,res.Y]];sides=[fmt(Math.abs(res.X)),fmt(Math.abs(res.Y)),fmt(Math.abs(res.X)),fmt(Math.abs(res.Y))]}
+    else{
+      const A=-res.T/2*r,B=res.T/2*r,h1=res.D1/2,h2=res.D2/2;
+      v=[[h1*Math.cos(A),h1*Math.sin(A)],[h2*Math.cos(B),h2*Math.sin(B)],[-h1*Math.cos(A),-h1*Math.sin(A)],[-h2*Math.cos(B),-h2*Math.sin(B)]];
+      sides=[fmt(res.a),fmt(res.b),fmt(res.a),fmt(res.b)];
+    }
+    fig=`<div class="card">${svgQuad(v,sides,[fmt(res.D1),fmt(res.D2)])}</div>`;
+  }
+  const line=(l,t)=>`<div class="big sm"><span>${l}</span><b>${t}</b></div>`;
+  return `<div class="card grid">${field("X","X",d.X,"mm")}${field("Y","Y",d.Y,"mm")}${field("対角1","D1",d.D1,"mm")}${field("対角2","D2",d.D2,"mm")}${field("対角線どうしの角度","T",d.T,"°","90")}</div>
+    ${res?`<div class="card">${line("X"+(res.rect?"":"(長辺)"),fmt(res.X)+" mm")}${line("Y"+(res.rect?"":"(短辺)"),fmt(res.Y)+" mm")}${line("対角1",fmt(res.D1)+" mm")}${line("対角2",fmt(res.D2)+" mm")}${line("対角線どうしの角度",fmtA(res.T)+"°")}
+      ${res.diff?line("実測との差(実測−計算)",res.diff.map((x,i)=>x==null?"":"対角"+(i+1)+" "+(x>0?"+":"")+fmt(x)).filter(Boolean).join(" / ")):""}
+      <div class="hint" style="margin-top:6px">${note}</div></div>${fig}`:`<div class="empty">${msg}</div>`}
+    <div class="btns">${res?'<button class="b" data-act="copy">結果をコピー</button>':""}<button class="b" data-act="clear">入力をリセット</button></div>
+    <p class="hint">角度は2本の対角線が交わる角度で、既定は90°です。X・Yを入れると長方形の対角と角度が出ます(角度は鋭角側)。対角1・対角2を入れると、角度から辺の長さを出します。例:X300・Y400 → 対角500。</p>`;
+}
+const RENDER={pitch:rPitch,equal:rEqual,circle:rCircle,coord:rCoord,diag:rDiag};
+
+/* ---------- 描画 ---------- */
+let rendering=false,pendingFocus=null,anim="";
+function render(){
+  rendering=true;
+  const act=document.activeElement;
+  let fk=null,ss=null,se=null;
+  if(act&&act.dataset&&act.dataset.k&&view.contains(act)){fk=act.dataset.k;try{ss=act.selectionStart;se=act.selectionEnd}catch(e){}}
+  if(pendingFocus){fk=pendingFocus;ss=se=null;pendingFocus=null}
+  const sh=cur();
+  chips.innerHTML=st.sheets.map((s,i)=>`<button class="chip${i===st.cur?" cur":""}" data-go="${i}">${esc(s.name||"シート")}</button>`).join("")+'<button class="chip add" data-act="newsheet" title="シートを追加">＋</button>';
+  const c=chips.querySelector(".cur");
+  if(c)chips.scrollLeft=c.offsetLeft-(chips.clientWidth-c.offsetWidth)/2;
+  view.innerHTML=`<div class="head"><span class="badge">${TYPES[sh.type].label}</span><input type="text" data-k="name" value="${esc(sh.name)}" aria-label="シート名">${st.sheets.length>1?'<button class="iconbtn" data-act="delsheet" title="このシートを削除">🗑</button>':""}</div>`+RENDER[sh.type](sh.data);
+  $("#dec").value=String(st.dec);
+  $("#prev").disabled=st.cur===0;$("#next").disabled=st.cur===st.sheets.length-1;
+  if(anim){view.className="";void view.offsetWidth;view.className=anim;anim=""}
+  if(fk){
+    const el=view.querySelector('[data-k="'+CSS.escape(fk)+'"]');
+    if(el){el.focus();if(ss!=null&&el.setSelectionRange){try{el.setSelectionRange(ss,se)}catch(e){}}}
+  }
+  rendering=false;
+}
+function go(i){
+  i=Math.min(Math.max(0,i),st.sheets.length-1);
+  if(i===st.cur)return;
+  anim=i>st.cur?"sr":"sl";
+  st.cur=i;save();render();window.scrollTo(0,0);
+}
+function setK(k,v){
+  const sh=cur(),d=sh.data;let m;
+  if(k==="name")sh.name=v;
+  else if((m=k.match(/^r:(\d+)$/)))d.rows[+m[1]]=v;
+  else if((m=k.match(/^c:(\d+):(\d)$/)))d.rows[+m[1]][+m[2]]=v;
+  else d[k]=v;
+}
+function commitExpand(k){
+  const d=cur().data;let m;
+  if((m=k.match(/^r:(\d+)$/))){
+    const i=+m[1],p=expand(d.rows[i]);if(!p)return null;
+    d.rows.splice(i,1,...p);
+    const ni=i+p.length;if(ni>=d.rows.length)d.rows.push("");
+    return "r:"+ni;
+  }
+  if((m=k.match(/^c:(\d+):(\d)$/))){
+    const i=+m[1],j=+m[2],p=expand(d.rows[i][j]);if(!p)return null;
+    const other=d.rows[i][1-j];
+    d.rows.splice(i,1,...p.map((v,t)=>{const r=["",""];r[j]=v;if(t===0)r[1-j]=other;return r}));
+    const ni=i+p.length;if(ni>=d.rows.length)d.rows.push(["",""]);
+    return "c:"+ni+":"+j;
+  }
+  return null;
+}
+function addRow(){
+  const sh=cur(),d=sh.data;
+  if(sh.type==="pitch"){d.rows.push("");pendingFocus="r:"+(d.rows.length-1)}
+  else if(sh.type==="coord"){d.rows.push(["",""]);pendingFocus="c:"+(d.rows.length-1)+":0"}
+  else return;
+  save();render();
+}
+
+/* ---------- イベント ---------- */
+view.addEventListener("input",e=>{
+  const t=e.target,k=t.dataset&&t.dataset.k;
+  if(!k||t.type==="checkbox"||t.tagName==="SELECT")return;
+  setK(k,t.value);save();render();
+});
+view.addEventListener("change",e=>{
+  const t=e.target,k=t.dataset&&t.dataset.k;
+  if(!k)return;
+  if(t.type==="checkbox"){setK(k,t.checked);save();render()}
+  else if(t.tagName==="SELECT"){setK(k,t.value);save();render()}
+});
+view.addEventListener("focusin",e=>{const t=e.target;if(t.tagName==="INPUT"&&t.type==="text"&&t.dataset.k!=="name")t.select()});
+view.addEventListener("focusout",e=>{
+  if(rendering)return;
+  const k=e.target.dataset&&e.target.dataset.k;
+  if(k&&commitExpand(k)){save();render()}
+});
+view.addEventListener("keydown",e=>{
+  const t=e.target,k=t.dataset&&t.dataset.k;
+  if(!k||t.tagName!=="INPUT")return;
+  if(e.key==="Enter"){
+    e.preventDefault();
+    const ex=commitExpand(k);
+    if(ex){pendingFocus=ex;save();render();return}
+    const list=[...view.querySelectorAll('input[type=text][data-k]:not([data-k=name])')];
+    const i=list.indexOf(t);
+    if(i>=0&&i<list.length-1)list[i+1].focus();
+    else if(/^[rc]:/.test(k))addRow();
+    else t.blur();
+  }else if(e.key==="Backspace"&&t.value===""){
+    const d=cur().data;let m;
+    if((m=k.match(/^r:(\d+)$/))&&d.rows.length>1){
+      e.preventDefault();const i=+m[1];d.rows.splice(i,1);pendingFocus="r:"+Math.max(0,i-1);save();render();
+    }else if((m=k.match(/^c:(\d+):(\d)$/))&&d.rows.length>1&&d.rows[+m[1]].every(v=>v==="")){
+      e.preventDefault();const i=+m[1];d.rows.splice(i,1);pendingFocus="c:"+Math.max(0,i-1)+":"+m[2];save();render();
+    }
+  }
+});
+document.addEventListener("click",async e=>{
+  const g=e.target.closest("[data-go]");
+  if(g){go(+g.dataset.go);return}
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const a=b.dataset.act,sh=cur();
+  if(a==="delrow"){
+    const i=+b.dataset.i;sh.data.rows.splice(i,1);
+    if(!sh.data.rows.length)sh.data.rows=sh.type==="pitch"?blank(1):blank2(1);
+    save();render();
+  }else if(a==="addrow")addRow();
+  else if(a==="clear"){
+    const dirty=JSON.stringify(sh.data)!==JSON.stringify(newData(sh.type));
+    if(dirty&&!await ask("このシートの入力をすべて消しますか?","消去"))return;
+    sh.data=newData(sh.type);save();render();
+  }else if(a==="copy"){
+    (navigator.clipboard?navigator.clipboard.writeText(lastTsv):Promise.reject()).then(()=>toast("コピーしました"),()=>toast("コピーできませんでした"));
+  }else if(a==="delsheet"){
+    if(!await ask("シート「"+sh.name+"」を削除しますか?","削除"))return;
+    st.sheets.splice(st.cur,1);st.cur=Math.min(st.cur,st.sheets.length-1);save();render();
+  }else if(a==="newsheet")$("#dlg").showModal();
+});
+$("#opts").innerHTML=Object.keys(TYPES).map(t=>`<button class="opt" data-new="${t}"><b>${TYPES[t].label}</b><span>${TYPES[t].desc}</span></button>`).join("");
+$("#opts").addEventListener("click",e=>{
+  const b=e.target.closest("[data-new]");if(!b)return;
+  $("#dlg").close();
+  st.sheets.push(newSheet(b.dataset.new));
+  anim="sr";st.cur=st.sheets.length-1;save();render();
+});
+$("#dlgClose").onclick=()=>$("#dlg").close();
+$("#dec").onchange=e=>{st.dec=+e.target.value;save();render()};
+$("#prev").onclick=()=>go(st.cur-1);
+$("#next").onclick=()=>go(st.cur+1);
+// スマホの数字キーボードに無い ± ＋ − × を入れる補助バー
+const kb=$("#kb"),vv=window.visualViewport;
+function placeKb(){
+  const h=kb.offsetHeight||44;
+  kb.style.top=(vv?vv.offsetTop+vv.height-h:innerHeight-h)+"px";
+}
+const isNumIn=el=>el&&el.tagName==="INPUT"&&el.type==="text"&&el.dataset.k&&el.dataset.k!=="name";
+view.addEventListener("focusin",e=>{if(isNumIn(e.target)){kb.classList.add("on");placeKb()}});
+view.addEventListener("focusout",()=>setTimeout(()=>{if(!isNumIn(document.activeElement))kb.classList.remove("on")},200));
+if(vv){vv.addEventListener("resize",placeKb);vv.addEventListener("scroll",placeKb)}
+window.addEventListener("scroll",placeKb);
+// 補助キー・テンキー共通: 今カーソルのある入力欄にキーを入れる
+function applyKey(ins){
+  const el=document.activeElement;if(!isNumIn(el))return;
+  if(ins==="↵"){el.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));return}
+  if(ins==="C"){el.value=""}
+  else if(ins==="±"){
+    const v=el.value.trim();
+    el.value=v.startsWith("-")?v.slice(1):"-"+v;
+    el.setSelectionRange(el.value.length,el.value.length);
+  }else if(ins==="⌫"){
+    const s=el.selectionStart,en=el.selectionEnd;
+    if(s!==en)el.setRangeText("",s,en,"end");
+    else if(s>0)el.setRangeText("",s-1,s,"end");
+  }else el.setRangeText(ins,el.selectionStart,el.selectionEnd,"end");
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+}
+for(const box of [kb,$("#padKeys")])box.addEventListener("pointerdown",e=>{
+  const b=e.target.closest("[data-ins]");if(!b)return;
+  e.preventDefault(); // 入力欄のフォーカスを外さない
+  applyKey(b.dataset.ins);
+});
+
+// PC用の浮動テンキー(ドラッグで移動、直接入力と併用)
+const pad=$("#pad");
+let padSt={on:false,x:null,y:null};
+try{Object.assign(padSt,JSON.parse(localStorage.getItem("kegaki-pad")))}catch(e){}
+function padSave(){try{localStorage.setItem("kegaki-pad",JSON.stringify(padSt))}catch(e){}}
+function padPlace(){
+  const w=pad.offsetWidth||200,h=pad.offsetHeight||300;
+  if(padSt.x==null){padSt.x=innerWidth-w-24;padSt.y=Math.max(8,innerHeight-h-90)}
+  padSt.x=Math.min(Math.max(0,padSt.x),Math.max(0,innerWidth-w));
+  padSt.y=Math.min(Math.max(0,padSt.y),Math.max(0,innerHeight-h));
+  pad.style.left=padSt.x+"px";pad.style.top=padSt.y+"px";
+}
+function padShow(on){
+  padSt.on=on;pad.classList.toggle("on",on);$("#padBtn").classList.toggle("main",on);
+  if(on)padPlace();padSave();
+}
+$("#padBtn").onclick=()=>padShow(!padSt.on);
+$("#padClose").onclick=()=>padShow(false);
+$("#padBtn").addEventListener("pointerdown",e=>e.preventDefault());
+{
+  let dx=0,dy=0,drag=false;
+  const h=$("#padh");
+  h.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;drag=true;dx=e.clientX-padSt.x;dy=e.clientY-padSt.y;h.setPointerCapture(e.pointerId);e.preventDefault()});
+  h.addEventListener("pointermove",e=>{if(!drag)return;padSt.x=e.clientX-dx;padSt.y=e.clientY-dy;padPlace()});
+  h.addEventListener("pointerup",()=>{if(drag){drag=false;padSave()}});
+}
+window.addEventListener("resize",()=>{if(padSt.on)padPlace()});
+if(padSt.on)padShow(true);
+// 左右フリック(スマホ・タブレット)
+let tx=0,ty=0,tt=0;
+$("#stage").addEventListener("touchstart",e=>{if(e.touches.length===1){tx=e.touches[0].clientX;ty=e.touches[0].clientY;tt=Date.now()}else tt=0},{passive:true});
+$("#stage").addEventListener("touchend",e=>{
+  if(!tt)return;
+  const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
+  if(Date.now()-tt<700&&Math.abs(dx)>70&&Math.abs(dy)<45&&Math.abs(dx)>Math.abs(dy)*2)go(st.cur+(dx<0?1:-1));
+  tt=0;
+},{passive:true});
+document.addEventListener("keydown",e=>{
+  if(document.activeElement!==document.body||$("#dlg").open)return;
+  if(e.key==="ArrowLeft")go(st.cur-1);else if(e.key==="ArrowRight")go(st.cur+1);
+});
+render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>

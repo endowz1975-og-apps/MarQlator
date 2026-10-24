@@ -1,0 +1,11 @@
+# 作業用
+*.bak
+node_modules/
+.claude/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
