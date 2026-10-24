@@ -16,6 +16,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,"Yu G
 main{max-width:720px;margin:0 auto;padding:10px 16px 80px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
 .top h1{font-size:18px;margin:0}
+.top h1 small{display:block;font-weight:400;color:var(--sub);font-size:11px;line-height:1.2;margin-top:1px}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .cat{height:44px;width:auto;flex:none}
 .top label{font-size:13px;color:var(--sub);display:flex;gap:6px;align-items:center}
@@ -105,7 +106,7 @@ dialog h2{font-size:16px;margin:0 0 10px}
 <body>
 <main>
   <div class="top">
-    <div class="brand"><img class="cat" src="cat.webp" alt="" width="38" height="44"><h1>MarQlator<small style="font-weight:400;color:var(--sub);font-size:12px;margin-left:8px">ケガキ計算</small></h1></div>
+    <div class="brand"><img class="cat" src="cat.webp" alt="" width="38" height="44"><h1>MarQlator<small>Marking Position Calculator</small></h1></div>
     <button class="b" id="padBtn" style="margin-left:auto;padding:4px 12px;font-size:14px">テンキー</button>
     <label>小数 <select id="dec"><option value="0">0桁</option><option value="1">1桁</option><option value="2">2桁</option><option value="3">3桁</option></select></label>
   </div>
