@@ -1,6 +1,8 @@
 {
   "name": "MarQlator",
   "short_name": "MarQlator",
+  "description": "ケガキ線を入れる位置を計算します。累積ピッチ・等ピッチ・円周割り・座標・対角。パソコンでもスマホでも、オフラインでも使えます。",
+  "lang": "ja",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f5f6f8",
