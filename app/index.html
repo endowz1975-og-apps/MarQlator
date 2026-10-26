@@ -167,7 +167,7 @@ function newData(t){
   if(t==="equal")return {mode:"div",x0:"0",L:"",n:"",a:"0",b:"0",p:""};
   if(t==="circle")return {pcd:"",n:"",ang:"0",cx:"0",cy:"0",dir:"ccw"};
   if(t==="diag")return {X:"",Y:"",D1:"",D2:"",T:"90"};
-  if(t==="level")return {inst:"laser",ref:"FL",pl:"1000",dh:"",dims:blank2(1),bh:"0",bdir:"down",bs:"",dir:"down",tol:"",pts:blank2(4)};
+  if(t==="level")return {inst:"laser",ref:"FL",pl:"1000",dh:"",dims:blank2(1),po:"",dir:"down",tol:"",pts:blank2(4)};
   return {mode:"pitch",x0:"0",y0:"0",rows:blank2(5)};
 }
 function newSheet(t){
@@ -481,7 +481,7 @@ function rDiag(d){
 /* レベル出し
    パスライン PL：床からスケールで出して壁・柱に印を付けた基準の線（例 FL+1000）
    設定面の高さ S ＝ 図面の高さ（床から搬送面など）− 標尺を当てる面までの補正（下へ＋）
-   読む高さ IH：レーザーレベル＝パスライン（レーザーを合わせる）、オートレベル＝基準点の高さ±基準点での読み（器械高）
+   読む高さ IH：レーザーレベル＝パスライン（レーザーを合わせる）、オートレベル＝パスライン＋パスラインとの差（器械高）
    直尺・標尺を設定面に立て、IH の所の目盛りを読む（下の式の PL は IH）
      下置き（0が面、上へ増える）：目標の読み＝PL−S、測った面の高さ＝PL−読み
      上当て（0が面、下へ増える＝面がパスラインより上）：目標の読み＝S−PL、高さ＝PL＋読み
@@ -512,10 +512,11 @@ function rLevel(d){
   const pl=num(d.pl),dh=num(d.dh);
   let D=0;d.dims.forEach(r=>{const v=num(r[1]);if(v!=null)D+=v});
   const S=dh==null?null:dh-D;
-  // 目盛りを読む高さ：レーザーレベルはパスラインに合わせる。オートレベルは基準点の読みから器械高を出す
+  // 目盛りを読む高さ：レーザーレベルはパスラインに合わせる。
+  // オートレベルはパスラインに直尺を当てて、視線がパスラインより何mm上か(＋)／下か(−)を確かめる → 器械高
   const auto=d.inst==="auto";
-  const bh=num(d.bh)??0,bs=num(d.bs);
-  const IH=auto?(bs==null?null:(d.bdir==="up"?bh-bs:bh+bs)):pl;
+  const po=num(d.po);
+  const IH=pl==null?null:(auto?(po==null?null:pl+po):pl);
   const up=d.dir==="up";
   const T=(IH==null||S==null)?null:(up?S-IH:IH-S);
   const tol=num(d.tol);
@@ -557,17 +558,17 @@ function rLevel(d){
     <table><thead><tr><th style="text-align:left">標尺を当てる面までの補正(図面の面から下へ＋・任意)</th><th>寸法</th><th></th></tr></thead><tbody>${dimRows}</tbody></table>
     <div class="btns"><button class="b" data-act="addrow" data-list="dims">＋ 補正を追加</button></div>
     <div class="card big"><span>設定面の高さ</span><b>${H(S)}</b></div>
-    ${auto?`<div class="card grid">${field("基準点の高さ("+esc(ref)+"から)","bh",d.bh,"mm")}${select("基準点での標尺","bdir",d.bdir||"down",dirs)}${field("基準点での読み","bs",d.bs,"mm")}
-      <div class="f"><span>器械高</span><b>${H(IH)}</b></div></div>
-    <p class="hint">基準点は、床に標尺を立てたなら <b>0</b>、パスラインの印に標尺の0を合わせたなら <b>${pl!=null?fmt(pl):"パスラインの高さ"}</b> を入れます。</p>`:""}
+    ${auto?`<div class="card grid">${field("パスラインとの差(＋は上・−は下)","po",d.po,"mm")}
+      <div class="f"><span>器械高(オートレベルの視線)</span><b>${H(IH)}</b></div></div>
+    <p class="hint">オートレベルを据えたら、パスラインの印に直尺を当てて、視線がパスラインより何mm上かを読みます。例：パスライン1000で110上なら <b>110</b>(器械高 ${esc(ref)}+1110)。下なら −110 のようにマイナスで入れます。</p>`:""}
     <div class="card grid">${select(auto?"測定点での標尺":"標尺(直尺)の向き","dir",d.dir||"down",dirs)}${field("許容差(±)","tol",d.tol,"mm")}</div>
     <div class="card big"><span>${auto?"標尺の目標の読み":"パスラインでの目標の読み"}</span><b>${T==null?"–":fmt(T)+" mm"}</b></div>
-    ${T!=null&&T<0?`<p class="hint" style="color:var(--warn)">目標の読みがマイナスです。設定面が${auto?"器械高":"パスライン"}より上なら「上当て」、下なら「下置き」を選んでください。${auto?"基準点での読みも確認してください。":""}</p>`:""}
+    ${T!=null&&T<0?`<p class="hint" style="color:var(--warn)">目標の読みがマイナスです。設定面が${auto?"器械高":"パスライン"}より上なら「上当て」、下なら「下置き」を選んでください。${auto?"パスラインとの差も確認してください。":""}</p>`:""}
     <table class="lv"><thead><tr><th>#</th><th style="text-align:left">測定点</th><th>読み</th><th class="hcol">高さ</th><th class="dcol">差</th><th>調整</th><th></th></tr></thead><tbody>${ptRows}</tbody></table>
     ${sum}
     <div class="btns"><button class="b main" data-act="addrow" data-list="pts">＋ 測定点を追加</button>${items.length?'<button class="b" data-act="copy">結果をコピー</button>':""}<button class="b" data-act="clear">全消去</button></div>
     <p class="hint">${auto
-      ?"オートレベル：まず基準点に標尺を立てて読み、器械高(基準点の高さ＋読み)を出します。各点では設定面に標尺を立てて読みます。目標の読み＝器械高−設定面の高さ。読みが目標より<b>小さければ高い(下げる)</b>、大きければ低い(上げる)。"
+      ?"オートレベル：パスラインとの差から器械高(パスライン＋差)を出します。各点では設定面に標尺を立てて読みます。目標の読み＝器械高−設定面の高さ。例：パスライン1000・差110・図面600なら目標は510、読みが<b>508なら2高い(下げる)</b>、512なら2低い(上げる)。"
       :"レーザーレベル：設定面(搬送面など)に直尺・標尺を立てて、<b>パスラインに合わせたレーザーの所の目盛り</b>を読みます。例：パスライン1000・図面の高さ600なら目標は400、読みが<b>398なら2高い(下げる)</b>、402なら2低い(上げる)。"}
       標尺を搬送面に当てられない時は、当てる面までの寸法を「補正」に入れます(<b>25+30</b> の足し算も可)。</p>`;
 }
