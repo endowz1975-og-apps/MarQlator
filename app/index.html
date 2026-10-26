@@ -313,8 +313,9 @@ function rPitch(d){
   const trs=d.rows.map((v,i)=>`<tr><td class="n">${i+1}</td><td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="r:${i}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td><td class="c">${ok[i]?fmt(cums[i]):""}</td>${d.rev?`<td class="r">${ok[i]?fmt(last-cums[i]):""}</td>`:""}<td class="x"><button data-act="delrow" data-i="${i}" tabindex="-1" title="この行を削除">×</button></td></tr>`).join("");
   return `<div class="card grid">${field("基準位置","start",d.start,"mm")}
       <label class="chk" style="align-self:end"><input type="checkbox" data-k="rev"${d.rev?" checked":""}> 反対側からも表示</label></div>
+    ${d.rev?`<p class="hint">「反対側から」は、<b>最後の行の位置${pts.length>1?`（今は ${fmt(last)}）`:""}を 0</b> として測った値です。材料の端面から測りたい時は、<b>最後の行に端面までの長さ</b>を入れてください。</p>`:""}
     <table><thead><tr><th>#</th><th>ピッチ</th><th>累積(基準から)</th>${d.rev?"<th>反対側から</th>":""}<th></th></tr></thead>
-    <tbody><tr class="base"><td class="n">0</td><td class="p" style="text-align:right;color:var(--sub);padding-right:12px">基準</td><td class="c">${fmt(s)}</td>${d.rev?'<td class="r"></td>':""}<td class="x"></td></tr>${trs}</tbody></table>
+    <tbody><tr class="base"><td class="n">0</td><td class="p" style="text-align:right;color:var(--sub);padding-right:12px">基準</td><td class="c">${fmt(s)}</td>${d.rev?`<td class="r">${pts.length>1?fmt(last-s):""}</td>`:""}<td class="x"></td></tr>${trs}</tbody></table>
     <div class="card big"><span>全長(基準→最後)</span><b>${fmt(last)} mm</b></div>
     <div class="card">${pts.length>1?svgLine(pts):'<div class="empty">ピッチを入れると図が出ます</div>'}</div>
     <div class="btns"><button class="b main" data-act="addrow">＋ 行を追加</button><button class="b" data-act="copy">累積をコピー</button><button class="b" data-act="clear">全消去</button></div>
