@@ -178,7 +178,7 @@ function newData(t){
   if(t==="equal")return {mode:"div",x0:"0",L:"",n:"",a:"0",b:"0",p:""};
   if(t==="circle")return {pcd:"",n:"",ang:"0",cx:"0",cy:"0",dir:"ccw"};
   if(t==="diag")return {X:"",Y:"",D1:"",D2:"",T:"90"};
-  if(t==="level")return {how:"pass",ref:"FL",pl:"1000",dh:"",dims:blank2(1),pr:"",rp:"1",rh:"",dir:"down",tol:"",gr:"2",gc:"",pts:blank2(4)};
+  if(t==="level")return {how:"pass",ref:"FL",pl:"1000",dh:"",dims:blank2(1),prm:"abs",pr:"",rp:"1",rh:"",dir:"down",tol:"",gr:"2",gc:"",pts:blank2(4)};
   return {mode:"pitch",x0:"0",y0:"0",rows:blank2(5)};
 }
 function newSheet(t){
@@ -568,7 +568,9 @@ function rLevel(d){
   let St,IH,T,rel=false,refIdx=-1;
   if(!byPoint){
     // パスラインから：レーザーもオートも、パスラインの所で視線の高さを読む（例 1110）。空ならパスラインに合わせた（＝パスライン）
-    St=S;IH=num(d.pr)??pl;
+    // 読み方：abs＝高さで読む（直尺の目盛りの値＝視線の高さ、例1110）、rel＝0をパスラインに当てて読む（例110、下ならマイナス）
+    const pr=num(d.pr);
+    St=S;IH=pr==null?pl:(d.prm==="rel"?(pl==null?null:pl+pr):pr);
     T=(IH==null||St==null)?null:(up?St-IH:IH-St);
   }else{
     // 一か所を基準に合わせる：基準の点の読みが目標。高さは基準点の実測（無ければ図面の高さ、それも無ければ基準点からの相対）
@@ -621,10 +623,13 @@ function rLevel(d){
   const hows=[["pass","パスラインから"],["point","一か所を基準に"]];
   const refName=refIdx>=0&&d.pts[refIdx]?(d.pts[refIdx][0].trim()||"点"+(refIdx+1)):"";
   const po=(IH!=null&&pl!=null)?IH-pl:null;
-  const passPart=`<div class="card grid">${field("パスラインでの読み(視線の高さ)","pr",d.pr,"mm",pl!=null?fmt(pl):"")}
+  const relRead=d.prm==="rel";
+  const passPart=`<div class="card grid">${select("パスラインでの読み方","prm",d.prm||"abs",[["abs","高さで読む(例 1110)"],["rel","0をパスラインに当てる(例 110)"]])}${field(relRead?"パスラインでの読み(＋上・−下)":"パスラインでの読み(視線の高さ)","pr",d.pr,"mm",relRead?"0":(pl!=null?fmt(pl):""))}
       <div class="f"><span>パスラインとの差(自動)</span><b>${po==null?"–":(Math.abs(po)<1e-9?"±0 (合っている)":(po>0?"+":"")+fmt(po)+(po>0?" 上":" 下"))}</b></div>
       <div class="f"><span>器械高(レベルの視線)</span><b>${H(IH)}</b></div></div>
-    <p class="hint">レベル(レーザー・オート)を据えたら、パスラインの所で視線の高さを読みます。例：パスライン1000で読みが <b>1110</b> なら、視線は110上です。レーザーをパスラインに合わせた時は空のままでかまいません(パスラインと同じとみなします)。</p>`;
+    <p class="hint">レベル(レーザー・オート)を据えたら、パスラインの所で視線を読みます。${relRead
+      ?"直尺の0をパスラインの印に当てて読みます。例：<b>110</b> なら視線は110上(器械高 "+esc(ref)+"+1110)。視線がパスラインより下なら −110 のようにマイナスで入れます。"
+      :"直尺の目盛りをパスラインの高さに合わせて読みます。例：パスライン1000で読みが <b>1110</b> なら、視線は110上です。"}レーザーをパスラインに合わせた時は空のままでかまいません(パスラインと同じとみなします)。</p>`;
   const pointPart=`<div class="card grid">${field("基準にする点(番号)","rp",d.rp,"")}${field("基準点の実測高さ(任意)","rh",d.rh,"mm",S!=null?fmt(S):"")}
       <div class="f"><span>器械高(レベルの視線)</span><b>${H(IH)}</b></div></div>
     <p class="hint">基準にする点(${esc(refName)||"—"})の読みが、ほかの点の目標になります。基準点を床から実測して図面とずれていた時は、実測の高さを入れると各点の高さがその値で出ます(空なら図面の高さとみなします)。${d.pts[refIdx]&&num(d.pts[refIdx][1])==null?'<br><b style="color:var(--warn)">基準にする点の読みを入れてください。</b>':""}</p>`;
