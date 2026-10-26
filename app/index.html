@@ -50,6 +50,17 @@ select,input[type=text]{font:inherit;color:var(--fg);background:var(--bg);border
 table.lv td.p input{min-width:4.2em}
 table.lv td.p input[data-txt]{min-width:5.5em}
 table.lv .hsm{display:none}
+/* 上から見た四角（測定点の並び） */
+.plan{display:grid;gap:10px;padding:14px;border:2px dashed var(--line);border-radius:12px}
+.pc{min-height:62px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 4px;cursor:pointer;font:inherit;touch-action:manipulation}
+.pc span{font-size:12px;color:var(--sub);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc b{font-size:17px}
+.pc.empty{border-style:dashed;background:transparent;opacity:.5}
+.pc.empty.target{opacity:1;border-color:var(--acc)}
+.pc.hi{border-color:var(--warn);border-width:2.5px}.pc.hi b{color:var(--warn)}
+.pc.lo{border-color:var(--acc);border-width:2.5px}.pc.lo b{color:var(--acc)}
+.pc.ok b{color:var(--acc)}.pc.ref b,.pc.none b{color:var(--sub)}
+.pc.sel{outline:3px solid var(--acc);outline-offset:2px}
 @media (max-width:560px){table.lv .dcol,table.lv .hcol{display:none}table.lv .hsm{display:block;font-size:11px;color:var(--sub);margin-top:2px}table.lv td.p input[data-txt]{min-width:4.5em}table.lv td.p input{min-width:3.6em}}
 .f i{position:absolute;right:8px;bottom:8px;font-style:normal;font-size:12px;pointer-events:none}
 .f input[data-unit]{padding-right:2.6em}
@@ -167,7 +178,7 @@ function newData(t){
   if(t==="equal")return {mode:"div",x0:"0",L:"",n:"",a:"0",b:"0",p:""};
   if(t==="circle")return {pcd:"",n:"",ang:"0",cx:"0",cy:"0",dir:"ccw"};
   if(t==="diag")return {X:"",Y:"",D1:"",D2:"",T:"90"};
-  if(t==="level")return {how:"pass",ref:"FL",pl:"1000",dh:"",dims:blank2(1),po:"0",rp:"1",rh:"",dir:"down",tol:"",pts:blank2(4)};
+  if(t==="level")return {how:"pass",ref:"FL",pl:"1000",dh:"",dims:blank2(1),po:"0",rp:"1",rh:"",dir:"down",tol:"",gr:"2",gc:"",pts:blank2(4)};
   return {mode:"pitch",x0:"0",y0:"0",rows:blank2(5)};
 }
 function newSheet(t){
@@ -486,23 +497,63 @@ function rDiag(d){
      下置き（0が面、上へ増える）：目標の読み＝PL−S、測った面の高さ＝PL−読み
      上当て（0が面、下へ増える＝面がパスラインより上）：目標の読み＝S−PL、高さ＝PL＋読み
    差 ＝ 測った高さ − S（＋は高い＝下げる、−は低い＝上げる）。例：目標400で読み398なら2高い */
-function svgDev(items,tol){
-  const W=640,H=180,pad=34,top=24,bot=H-44,mid=(top+bot)/2;   // 下は点の名前と−の値の場所
-  const mx=Math.max(tol||0,...items.map(p=>Math.abs(p.d)))||1;
-  const Y=v=>mid-v/mx*(mid-top);
-  const bw=Math.min(46,(W-2*pad)/items.length*0.6);
-  const X=i=>pad+(i+0.5)*(W-2*pad)/items.length;
-  let s=`<svg class="dia" viewBox="0 0 ${W} ${H}">`;
-  if(tol)s+=`<rect x="${pad}" y="${Y(tol)}" width="${W-2*pad}" height="${Y(-tol)-Y(tol)}" fill="var(--acc)" opacity=".08"/>`;
-  s+=`<line x1="${pad}" y1="${mid}" x2="${W-pad}" y2="${mid}" stroke="currentColor" stroke-width="1.5" opacity=".5"/>`+
-     `<text x="${pad-4}" y="${mid+4}" text-anchor="end" font-size="10" fill="var(--sub)">目標</text>`;
-  items.forEach((p,i)=>{
-    const x=X(i),y=Y(p.d),ok=tol?Math.abs(p.d)<=tol:Math.abs(p.d)<1e-9,col=ok?"var(--acc)":(p.d>0?"var(--warn)":"var(--acc)");
-    s+=`<rect x="${x-bw/2}" y="${Math.min(y,mid)}" width="${bw}" height="${Math.max(1,Math.abs(y-mid))}" fill="${col}" opacity="${ok?.45:.85}" rx="2"/>`+
-       `<text x="${x}" y="${p.d>=0?Math.min(y,mid)-5:Math.max(y,mid)+13}" text-anchor="middle" font-size="11" fill="currentColor">${p.d>0?"+":""}${fmt(p.d)}</text>`+
-       `<text x="${x}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--sub)">${esc(p.t)}</text>`;
+// 設備を上から見た四角（段×列のマス目）に測定点を並べる。並びは測定点ごとに pts[i][2]（マスの番号）で覚える
+// タップ（クリック）で選んで、置きたいマスをタップすると移動・入れ替え。PCはドラッグでも動かせる
+let planSel=-1;
+// 並びは測定点ごとに pts[i][2] に「段:列」（例 "1:2"）で覚える。列や段を増やしても場所は動かない
+const cellKey=(r,c)=>r+":"+c;
+function planGrid(d){
+  const n=d.pts.length;if(planSel>=n)planSel=-1;
+  const gr=Math.max(1,Math.min(10,Math.floor(num(d.gr)??2)));
+  let gc=Math.max(1,Math.min(20,Math.floor(num(d.gc)??Math.ceil(n/gr))));
+  if(gr*gc<n)gc=Math.ceil(n/gr);   // マスが足りなければ列を増やす
+  const used=new Set(),slot=[];
+  d.pts.forEach((p,i)=>{
+    const m=/^(\d+):(\d+)$/.exec(p[2]||"");
+    if(m&&+m[1]<gr&&+m[2]<gc&&!used.has(p[2])){used.add(p[2]);slot[i]=p[2]}
   });
-  return s+"</svg>";
+  // まだ場所の無い点は、時計回りの順の場所へ（埋まっていれば空いているマスへ）
+  d.pts.forEach((p,i)=>{
+    if(slot[i]!=null)return;
+    const row=Math.floor(i/gc),c=i%gc;
+    let k=row<gr?cellKey(row,row%2===1?gc-1-c:c):null;
+    if(!k||used.has(k)){k=null;for(let r=0;r<gr&&!k;r++)for(let cc=0;cc<gc&&!k;cc++)if(!used.has(cellKey(r,cc)))k=cellKey(r,cc)}
+    used.add(k);slot[i]=k;p[2]=k;
+  });
+  return {gr,gc,slot};
+}
+// 並べ直し：cw＝折り返し（1段目は左→右、2段目は右→左…＝2段なら時計回り）、row＝どの段も左→右
+function planArrange(d,mode){
+  const {gr,gc}=planGrid(d);
+  d.pts.forEach((p,i)=>{
+    const row=Math.floor(i/gc),c=i%gc;
+    p[2]=cellKey(row,mode==="cw"&&row%2===1?gc-1-c:c);
+  });
+  if(d.pts.length>gr*gc)d.gc=String(Math.ceil(d.pts.length/gr));
+}
+// 点 i をマス k（"段:列"）へ。マスに別の点がいれば、その点は i が元いたマスへ（入れ替え）
+function planMove(d,i,k){
+  const from=d.pts[i][2];
+  const j=d.pts.findIndex((p,t)=>t!==i&&p[2]===k);
+  if(j>=0)d.pts[j][2]=from;
+  d.pts[i][2]=k;
+}
+function planHtml(d,info,tol){
+  const {gr,gc,slot}=planGrid(d);
+  const at={};slot.forEach((s,i)=>{at[s]=i});
+  let cells="";
+  for(let r=0;r<gr;r++)for(let c=0;c<gc;c++){
+    const k=cellKey(r,c),i=at[k];
+    if(i==null){cells+=`<button class="pc empty${planSel>=0?" target":""}" data-act="plan" data-cell="${k}" title="ここに置く"></button>`;continue}
+    const p=info[i],has=p.d!=null,ok=has&&(tol!=null?Math.abs(p.d)<=tol:Math.abs(p.d)<1e-9);
+    const cls=p.ref?"ref":!has?"none":ok?"ok":p.d>0?"hi":"lo";
+    const val=p.ref?"◎ 基準":!has?"–":(ok?"✓ ":"")+(p.d>0?"+":"")+fmt(p.d);
+    cells+=`<button class="pc ${cls}${planSel===i?" sel":""}" data-act="plan" data-cell="${k}" data-i="${i}" draggable="true"><span>${esc(p.t)}</span><b>${val}</b></button>`;
+  }
+  return `<div class="plan" style="grid-template-columns:repeat(${gc},minmax(0,1fr))">${cells}</div>
+    <div class="grid" style="margin-top:10px">${field("段数","gr",d.gr,"")}${field("列数","gc",d.gc,"",String(gc))}</div>
+    <div class="btns" style="margin-top:8px"><button class="b" data-act="planarr" data-mode="cw">時計回りに並べる</button><button class="b" data-act="planarr" data-mode="row">左→右に並べる</button></div>
+    <p class="hint">四角をタップ(クリック)して、置きたい場所をタップすると移動・入れ替えできます。PCはドラッグでも動かせます。${planSel>=0?"<b>今「"+esc(info[planSel]?info[planSel].t:"")+"」を選んでいます。</b>":""}</p>`;
 }
 function rLevel(d){
   // 前の版で作ったシートに無い項目を補う
@@ -561,9 +612,11 @@ function rLevel(d){
       <div class="f"><span>一番高い点</span><b>${esc(mxp.t)}（${sg(mxp.d)}）</b></div>
       <div class="f"><span>一番低い点</span><b>${esc(mnp.t)}（${sg(mnp.d)}）</b></div>
       <div class="f"><span>ばらつき(最高−最低)</span><b>${fmt(mxp.d-mnp.d)}</b></div>
-      <div class="f"><span>平均の差</span><b>${sg(avg)}</b></div></div>
-      <div class="card">${svgDev(items,tol)}</div>`;
+      <div class="f"><span>平均の差</span><b>${sg(avg)}</b></div></div>`;
   }
+  // 上から見た四角（全部の測定点。まだ読んでいない点は「–」）
+  const info=d.pts.map((r,i)=>({t:r[0].trim()||String(i+1),d:rows[i]?rows[i].df:null,ref:byPoint&&i===refIdx}));
+  const plan=`<div class="card">${planHtml(d,info,tol)}</div>`;
   const refs=[["FL","FL(床)"],["GL","GL"],["BM","BM"],["±0","図面の±0"]];
   const dirs=[["down","下置き(上へ増える)"],["up","上当て(下へ増える)"]];   // どちらも面に当てる端が0
   const hows=[["pass","パスラインから"],["point","一か所を基準に"]];
@@ -583,8 +636,10 @@ function rLevel(d){
     <div class="card big"><span>標尺の目標の読み${byPoint?"(基準点の読み)":""}</span><b>${T==null?"–":fmt(T)+" mm"}</b></div>
     ${T!=null&&T<0?'<p class="hint" style="color:var(--warn)">目標の読みがマイナスです。設定面が器械高より上なら「上当て」、下なら「下置き」を選んでください。視線とパスラインの差も確認してください。</p>':""}
     <table class="lv"><thead><tr><th>#</th><th style="text-align:left">測定点</th><th>読み</th><th class="hcol">高さ</th><th class="dcol">差</th><th>調整</th><th></th></tr></thead><tbody>${ptRows}</tbody></table>
+    <div class="btns"><button class="b main" data-act="addrow" data-list="pts">＋ 測定点を追加</button></div>
     ${sum}
-    <div class="btns"><button class="b main" data-act="addrow" data-list="pts">＋ 測定点を追加</button>${items.length?'<button class="b" data-act="copy">結果をコピー</button>':""}<button class="b" data-act="clear">全消去</button></div>
+    ${plan}
+    <div class="btns">${items.length?'<button class="b" data-act="copy">結果をコピー</button>':""}<button class="b" data-act="clear">全消去</button></div>
     <p class="hint">各点では設定面(搬送面など)に直尺・標尺を立てて、視線の所の目盛りを読みます。${byPoint
       ?"ほかの点は、読みが基準点より<b>小さければ高い(下げる)</b>、大きければ低い(上げる)です。"
       :"目標の読み＝器械高−設定面の高さ。例：パスライン1000・差0・図面600なら目標は400、読みが<b>398なら2高い(下げる)</b>、402なら2低い(上げる)。差が110なら目標は510です。"}標尺を搬送面に当てられない時は、当てる面までの寸法を「補正」に入れます(<b>25+30</b> の足し算も可)。</p>`;
@@ -691,7 +746,7 @@ view.addEventListener("keydown",e=>{
     else t.blur();
   }else if(e.key==="Backspace"&&t.value===""){
     const d=cur().data;let m;
-    if((m=k.match(/^(dims|pts):(\d+):(\d)$/))&&d[m[1]].length>1&&d[m[1]][+m[2]].every(v=>v==="")){
+    if((m=k.match(/^(dims|pts):(\d+):(\d)$/))&&d[m[1]].length>1&&d[m[1]][+m[2]].slice(0,2).every(v=>v==="")){   // 3つ目(四角の中のマス)は見ない
       e.preventDefault();const i=+m[2];d[m[1]].splice(i,1);pendingFocus=m[1]+":"+Math.max(0,i-1)+":"+m[3];save();render();return;
     }
     if((m=k.match(/^r:(\d+)$/))&&d.rows.length>1){
@@ -701,11 +756,33 @@ view.addEventListener("keydown",e=>{
     }
   }
 });
+// 上から見た四角：PCはドラッグでも移動・入れ替え
+view.addEventListener("dragstart",e=>{
+  const b=e.target.closest&&e.target.closest(".pc[data-i]");if(!b)return;
+  e.dataTransfer.setData("text/plain",b.dataset.i);e.dataTransfer.effectAllowed="move";
+});
+view.addEventListener("dragover",e=>{if(e.target.closest&&e.target.closest(".pc")){e.preventDefault();e.dataTransfer.dropEffect="move"}});
+view.addEventListener("drop",e=>{
+  const c=e.target.closest&&e.target.closest(".pc");if(!c)return;
+  e.preventDefault();
+  const i=parseInt(e.dataTransfer.getData("text/plain"),10);
+  if(isNaN(i)||cur().type!=="level")return;
+  planMove(cur().data,i,c.dataset.cell);planSel=-1;save();render();
+});
 document.addEventListener("click",async e=>{
   const g=e.target.closest("[data-go]");
   if(g){go(+g.dataset.go);return}
   const b=e.target.closest("[data-act]");if(!b)return;
   const a=b.dataset.act,sh=cur();
+  if(a==="plan"){
+    // 上から見た四角：1回目のタップで選び、2回目のタップで そのマスへ移動（点があれば入れ替え）
+    const pts=sh.data.pts,k=b.dataset.cell,i=b.dataset.i!=null?+b.dataset.i:-1;
+    if(planSel<0){if(i>=0)planSel=i}
+    else if(i===planSel)planSel=-1;
+    else{planMove(sh.data,planSel,k);planSel=-1;save()}
+    render();return;
+  }
+  if(a==="planarr"){planArrange(sh.data,b.dataset.mode);planSel=-1;save();render();return}
   if(a==="delrow"){
     const i=+b.dataset.i,L=b.dataset.list||"rows";sh.data[L].splice(i,1);
     if(!sh.data[L].length)sh.data[L]=sh.type==="pitch"?blank(1):blank2(1);
