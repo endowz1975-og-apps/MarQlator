@@ -178,7 +178,7 @@ function newData(t){
   if(t==="equal")return {mode:"div",x0:"0",L:"",n:"",a:"0",b:"0",p:""};
   if(t==="circle")return {pcd:"",n:"",ang:"0",cx:"0",cy:"0",dir:"ccw"};
   if(t==="diag")return {X:"",Y:"",D1:"",D2:"",T:"90"};
-  if(t==="level")return {how:"pass",ref:"FL",pl:"1000",dh:"",dims:blank2(1),po:"0",rp:"1",rh:"",dir:"down",tol:"",gr:"2",gc:"",pts:blank2(4)};
+  if(t==="level")return {how:"pass",ref:"FL",pl:"1000",dh:"",dims:blank2(1),pr:"",rp:"1",rh:"",dir:"down",tol:"",gr:"2",gc:"",pts:blank2(4)};
   return {mode:"pitch",x0:"0",y0:"0",rows:blank2(5)};
 }
 function newSheet(t){
@@ -492,7 +492,7 @@ function rDiag(d){
 /* レベル出し
    パスライン PL：床からスケールで出して壁・柱に印を付けた基準の線（例 FL+1000）
    設定面の高さ S ＝ 図面の高さ（床から搬送面など）− 標尺を当てる面までの補正（下へ＋）
-   読む高さ IH（器械高）＝パスライン＋視線とパスラインの差（レーザー・オートとも同じ。合わせたなら差0）
+   読む高さ IH（器械高）＝パスラインの所で読んだ視線の高さ（レーザー・オートとも同じ。空ならパスライン）
    直尺・標尺を設定面に立て、IH の所の目盛りを読む（下の式の PL は IH）
      下置き（0が面、上へ増える）：目標の読み＝PL−S、測った面の高さ＝PL−読み
      上当て（0が面、下へ増える＝面がパスラインより上）：目標の読み＝S−PL、高さ＝PL＋読み
@@ -567,9 +567,8 @@ function rLevel(d){
   // 狙いの高さ St と器械高 IH
   let St,IH,T,rel=false,refIdx=-1;
   if(!byPoint){
-    // パスラインから：レーザーもオートも、パスラインに直尺を当てて視線がパスラインより何mm上(＋)／下(−)かを確かめる（合わせたなら0）
-    const po=num(d.po)??0;
-    St=S;IH=pl==null?null:pl+po;
+    // パスラインから：レーザーもオートも、パスラインの所で視線の高さを読む（例 1110）。空ならパスラインに合わせた（＝パスライン）
+    St=S;IH=num(d.pr)??pl;
     T=(IH==null||St==null)?null:(up?St-IH:IH-St);
   }else{
     // 一か所を基準に合わせる：基準の点の読みが目標。高さは基準点の実測（無ければ図面の高さ、それも無ければ基準点からの相対）
@@ -621,9 +620,11 @@ function rLevel(d){
   const dirs=[["down","下置き(上へ増える)"],["up","上当て(下へ増える)"]];   // どちらも面に当てる端が0
   const hows=[["pass","パスラインから"],["point","一か所を基準に"]];
   const refName=refIdx>=0&&d.pts[refIdx]?(d.pts[refIdx][0].trim()||"点"+(refIdx+1)):"";
-  const passPart=`<div class="card grid">${field("視線とパスラインの差(＋は上・−は下)","po",d.po,"mm")}
+  const po=(IH!=null&&pl!=null)?IH-pl:null;
+  const passPart=`<div class="card grid">${field("パスラインでの読み(視線の高さ)","pr",d.pr,"mm",pl!=null?fmt(pl):"")}
+      <div class="f"><span>パスラインとの差(自動)</span><b>${po==null?"–":(Math.abs(po)<1e-9?"±0 (合っている)":(po>0?"+":"")+fmt(po)+(po>0?" 上":" 下"))}</b></div>
       <div class="f"><span>器械高(レベルの視線)</span><b>${H(IH)}</b></div></div>
-    <p class="hint">レベル(レーザー・オート)を据えたら、パスラインの印に直尺を当てて、視線がパスラインより何mm上かを読みます。パスラインに合わせたなら <b>0</b>、例えば110上なら <b>110</b>(器械高 ${esc(ref)}+1110)、下なら −110 のようにマイナスで入れます。</p>`;
+    <p class="hint">レベル(レーザー・オート)を据えたら、パスラインの所で視線の高さを読みます。例：パスライン1000で読みが <b>1110</b> なら、視線は110上です。レーザーをパスラインに合わせた時は空のままでかまいません(パスラインと同じとみなします)。</p>`;
   const pointPart=`<div class="card grid">${field("基準にする点(番号)","rp",d.rp,"")}${field("基準点の実測高さ(任意)","rh",d.rh,"mm",S!=null?fmt(S):"")}
       <div class="f"><span>器械高(レベルの視線)</span><b>${H(IH)}</b></div></div>
     <p class="hint">基準にする点(${esc(refName)||"—"})の読みが、ほかの点の目標になります。基準点を床から実測して図面とずれていた時は、実測の高さを入れると各点の高さがその値で出ます(空なら図面の高さとみなします)。${d.pts[refIdx]&&num(d.pts[refIdx][1])==null?'<br><b style="color:var(--warn)">基準にする点の読みを入れてください。</b>':""}</p>`;
@@ -634,7 +635,7 @@ function rLevel(d){
     ${byPoint?pointPart:passPart}
     <div class="card grid">${select("測定点での標尺(直尺)","dir",d.dir||"down",dirs)}${field("許容差(±)","tol",d.tol,"mm")}</div>
     <div class="card big"><span>標尺の目標の読み${byPoint?"(基準点の読み)":""}</span><b>${T==null?"–":fmt(T)+" mm"}</b></div>
-    ${T!=null&&T<0?'<p class="hint" style="color:var(--warn)">目標の読みがマイナスです。設定面が器械高より上なら「上当て」、下なら「下置き」を選んでください。視線とパスラインの差も確認してください。</p>':""}
+    ${T!=null&&T<0?'<p class="hint" style="color:var(--warn)">目標の読みがマイナスです。設定面が器械高より上なら「上当て」、下なら「下置き」を選んでください。パスラインでの読みも確認してください。</p>':""}
     <table class="lv"><thead><tr><th>#</th><th style="text-align:left">測定点</th><th>読み</th><th class="hcol">高さ</th><th class="dcol">差</th><th>調整</th><th></th></tr></thead><tbody>${ptRows}</tbody></table>
     <div class="btns"><button class="b main" data-act="addrow" data-list="pts">＋ 測定点を追加</button></div>
     ${sum}
@@ -642,7 +643,7 @@ function rLevel(d){
     <div class="btns">${items.length?'<button class="b" data-act="copy">結果をコピー</button>':""}<button class="b" data-act="clear">全消去</button></div>
     <p class="hint">各点では設定面(搬送面など)に直尺・標尺を立てて、視線の所の目盛りを読みます。${byPoint
       ?"ほかの点は、読みが基準点より<b>小さければ高い(下げる)</b>、大きければ低い(上げる)です。"
-      :"目標の読み＝器械高−設定面の高さ。例：パスライン1000・差0・図面600なら目標は400、読みが<b>398なら2高い(下げる)</b>、402なら2低い(上げる)。差が110なら目標は510です。"}標尺を搬送面に当てられない時は、当てる面までの寸法を「補正」に入れます(<b>25+30</b> の足し算も可)。</p>`;
+      :"目標の読み＝器械高−設定面の高さ。例：パスライン1000・図面600で、視線がパスラインに合っていれば目標は400、読みが<b>398なら2高い(下げる)</b>、402なら2低い(上げる)。パスラインでの読みが1110なら目標は510です。"}標尺を搬送面に当てられない時は、当てる面までの寸法を「補正」に入れます(<b>25+30</b> の足し算も可)。</p>`;
 }
 const RENDER={pitch:rPitch,equal:rEqual,circle:rCircle,coord:rCoord,diag:rDiag,level:rLevel};
 
