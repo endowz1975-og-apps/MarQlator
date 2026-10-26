@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6feb">
+<title>MarQlator 使い方</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1c2330;--sub:#6b7686;--line:#d9dee6;--acc:#1f6feb;--acc-soft:#e7f0ff;--warn:#d1242f;--note:#8a5a00;--note-bg:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b212b;--fg:#e8ecf2;--sub:#8f9aab;--line:#323b49;--acc:#4c8dff;--acc-soft:#1c2a42;--warn:#ff7b72;--note:#f0c36a;--note-bg:#3a2f12}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.8 system-ui,"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--card);border-bottom:1px solid var(--line)}
+header img{height:34px;width:auto}
+header b{font-size:17px}
+header span{flex:1;color:var(--sub);font-size:13px}
+header a{text-decoration:none;background:var(--acc);color:#fff;padding:6px 14px;border-radius:8px;font-size:14px;white-space:nowrap}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px 60px}
+nav.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin:6px 0 18px}
+nav.toc b{display:block;font-size:13px;color:var(--sub);margin-bottom:2px}
+nav.toc a{color:var(--acc);text-decoration:none;display:inline-block;margin:2px 14px 2px 0;font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 18px 14px;margin:0 0 16px}
+h2{font-size:19px;margin:14px 0 6px;padding-bottom:6px;border-bottom:2px solid var(--acc-soft)}
+h3{font-size:16px;margin:16px 0 4px}
+p{margin:6px 0}
+ol,ul{margin:6px 0;padding-left:1.4em}
+li{margin:3px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--acc-soft);font-weight:600;white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{background:var(--note-bg);color:var(--note);border-radius:8px;padding:8px 12px;margin:10px 0;font-size:14px}
+.ex{background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;font-size:14px}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font:13px ui-monospace,Consolas,monospace;background:var(--bg)}
+b.hi{color:var(--warn)}b.lo{color:var(--acc)}
+.small{font-size:13px;color:var(--sub)}
+</style>
+</head>
+<body>
+<header><img src="cat.webp" alt=""><b>MarQlator</b><span>使い方</span><a href="./">アプリに戻る</a></header>
+<div class="wrap">
+
+<nav class="toc"><b>もくじ</b>
+  <a href="#basic">基本の使い方</a><a href="#pitch">累積ピッチ</a><a href="#equal">等ピッチ</a><a href="#circle">円周割り</a><a href="#coord">座標</a><a href="#diag">対角</a><a href="#level">レベル出し</a><a href="#notice">ご利用にあたって</a>
+</nav>
+
+<section id="basic">
+<h2>基本の使い方</h2>
+<p>MarQlator（マークレーター）は、ケガキ位置やレベル出しの計算をする道具です。計算の種類ごとに「シート」を作って使います。</p>
+<h3>シート</h3>
+<ul>
+  <li>上の「＋」でシートを追加し、種類（累積ピッチ・等ピッチ・円周割り・座標・対角・レベル出し）を選びます。</li>
+  <li>シートの切り替えは、上のシート名を押すか、左右の「‹ ›」、スマホは左右にフリック、PCは <kbd>←</kbd> <kbd>→</kbd>。</li>
+  <li>シート名は自由に変えられます。いらないシートは右上のゴミ箱で消せます。</li>
+</ul>
+<h3>入力のコツ</h3>
+<ul>
+  <li><b>足し算</b>：<code>25+30</code> と入れると 55 として計算します。</li>
+  <li><b>同じ値をまとめて</b>（累積ピッチ・座標）：<code>100x5</code> で 100 を5行、<code>100 50 50</code> のようにスペースで区切ると行に分けて入ります。</li>
+  <li><kbd>Enter</kbd> で次の欄へ。表の最後の欄なら行が増えます。空の行で <kbd>Backspace</kbd> を押すとその行を消します。</li>
+  <li>PCは右上の「テンキー」で、画面の上に動かせるテンキーを出せます。スマホは入力中に ± ＋ − × のキーが出ます。</li>
+  <li>右上の「小数」で、結果の小数の桁数を変えられます。</li>
+  <li>「コピー」のボタンで、結果を Excel などに貼れる形でコピーします。</li>
+</ul>
+<p class="small">入力した内容は、この端末のこのブラウザの中に自動で保存されます。</p>
+</section>
+
+<section id="pitch">
+<h2>累積ピッチ</h2>
+<p>図面のピッチを順に入れると、基準からの位置（累積）を出します。</p>
+<ul>
+  <li><b>基準位置</b>：0 以外から始める時に入れます。</li>
+  <li><b>反対側からも表示</b>：チェックすると、反対側から測った値も出します。</li>
+</ul>
+<div class="note">「反対側から」は、<b>最後の行の位置を 0</b> として測った値です。材料の端面から測りたい時は、<b>最後の行に端面までの長さ</b>を入れてください。</div>
+<div class="ex">例：ピッチ 100・120・130・140・110 → 累積 100・220・350・490・600、反対側から 500・380・250・110・0（基準の行は 600）</div>
+</section>
+
+<section id="equal">
+<h2>等ピッチ</h2>
+<p>等間隔の位置を出します。「計算方法」を3つから選びます。</p>
+<table>
+<tr><th>全長を等分(両端に点)</th><td>全長と点数から、両端を含めて等しく割ります。ピッチ＝(全長−始端−終端)÷(点数−1)</td></tr>
+<tr><th>全長をn区画に分けて中心</th><td>全長を区画数で割り、各区画の中心の位置を出します。</td></tr>
+<tr><th>ピッチ×点数</th><td>ピッチと点数から位置を出します。</td></tr>
+</table>
+<p class="small">始端・終端オフセットは、始点位置から最初の点・全長の終端から最後の点までの距離です。</p>
+</section>
+
+<section id="circle">
+<h2>円周割り</h2>
+<p>PCD（ピッチ円の直径）と等分数から、穴などの位置を <b>角度・XY座標・弦長</b>で出します。開始角・中心座標・回る向き（反時計回り／時計回り）も変えられます。</p>
+</section>
+
+<section id="coord">
+<h2>座標</h2>
+<p>X・Y の<b>ピッチ</b>（前の点からの距離）か<b>座標</b>を入れて、各点の座標と、対角寸法・角度を出します。</p>
+<ul>
+  <li>対角・角度の基準点は行番号で指定できます（初期は点0）。</li>
+  <li>図に、対角を確かめるための四角（破線）を出せます。</li>
+</ul>
+</section>
+
+<section id="diag">
+<h2>対角</h2>
+<p>X・Y、または対角1・対角2と角度（初期は 90°）から、残りの寸法を出します。長方形の対角の確認などに使います。</p>
+</section>
+
+<section id="level">
+<h2>レベル出し</h2>
+<p>設備のレベル出しで、<b>標尺（直尺）の目標の読み</b>と、測定点ごとの<b>上げる・下げる量</b>を出します。レーザーレベル・オートレベルのどちらでも使えます。</p>
+
+<h3>高さの決め方を選ぶ</h3>
+<table>
+<tr><th>パスラインから</th><td>床から出して壁・柱に印を付けた<b>パスライン</b>を基準にします（ライン設備など）。</td></tr>
+<tr><th>基準指定</th><td>測定点の<b>1か所を基準</b>にして、ほかの点をそれに合わせます（単体設備など）。</td></tr>
+</table>
+
+<h3>パスラインからの手順</h3>
+<ol>
+  <li><b>パスライン</b>（印を付けた高さ、例 1000）と、<b>図面の高さ</b>（床から搬送面など、例 600）を入れます。→ <b>設定面の高さ</b>が出ます。</li>
+  <li>標尺を搬送面に当てられない時は、当てる面までの寸法を<b>補正</b>に入れます（図面の面から下へ＋）。</li>
+  <li>レベルを据えたら、パスラインの所で視線を読みます。<b>パスラインでの読み方</b>を選んで入れます。
+    <ul>
+      <li><b>フロアから</b>：床からの高さで読む（例 1110）</li>
+      <li><b>パスラインから</b>：直尺の0をパスラインの印に当てて読む（例 110。視線が下ならマイナス）</li>
+    </ul>
+    → <b>パスラインとの差</b>と<b>器械高</b>が自動で出ます。レーザーをパスラインに合わせた時は空のままでかまいません。</li>
+  <li><b>標尺の目標の読み</b>（＝器械高−設定面の高さ）が出ます。</li>
+  <li>各測定点に標尺を立てて読み、<b>読み</b>の欄に入れます。</li>
+</ol>
+<div class="ex">例：パスライン1000・図面600・視線がパスラインに合っている → 目標の読み <b>400</b>。<br>
+読み 398 → <b class="hi">2 高い（↓ 2.0 下げる）</b>、読み 402 → <b class="lo">2 低い（↑ 2.0 上げる）</b><br>
+視線が110上（フロアから 1110）なら、目標の読みは <b>510</b> です。</div>
+
+<h3>基準指定の手順</h3>
+<ol>
+  <li><b>図面の高さ</b>（床から、例 300）を入れます。</li>
+  <li><b>基準にする点</b>の番号を入れます（初期は 1）。基準点を床から実測して図面とずれていた時は、<b>基準点の実測高さ</b>を入れます（空なら図面の高さとみなします）。</li>
+  <li>全部の測定点で標尺を読みます。<b>基準点の読みが目標</b>になり、ほかの点は基準点より高い・低いで上げ下げが出ます。</li>
+</ol>
+<div class="ex">例：基準の脚1が 812 → 脚2 が 810 なら <b class="hi">2 高い（下げる）</b>、815 なら <b class="lo">3 低い（上げる）</b></div>
+
+<h3>標尺の向き</h3>
+<table>
+<tr><th>上向き（初期）</th><td>面に0を当てて、上に向かって目盛りが増える普通の使い方。読みが<b>小さい＝面が高い</b>。</td></tr>
+<tr><th>下向き</th><td>面に0を当てて、下に向かって目盛りが増える使い方（面が視線より上にある時）。</td></tr>
+</table>
+
+<h3>測定点と結果の見方</h3>
+<ul>
+  <li>「＋ 測定点を追加」で点を増やせます。名前（脚1 など）は自由に付けられます。</li>
+  <li><b>調整</b>の欄に「↓ 2.0 下げる」「↑ 3.0 上げる」が出ます。<b>許容差</b>（±）を入れると、その中なら「✓ OK」です。</li>
+  <li>一番高い点・一番低い点・ばらつき（最高−最低）・平均の差で、全体の傾向が分かります。</li>
+</ul>
+<h3>上から見た四角（測定点の並び）</h3>
+<ul>
+  <li>設備を上から見た形で、各点の差を表示します。<b class="hi">赤＝高い</b>、<b class="lo">青＝低い</b>、✓＝許容差の中、◎＝基準点です。</li>
+  <li>並びは自由に変えられます：四角をタップ（クリック）して、置きたい場所をタップすると移動・入れ替え。PCはドラッグでも動かせます。</li>
+  <li>段数・列数を変えて、実際の脚の配置に合わせられます。「時計回りに並べる」「左→右に並べる」で一度に並べ直せます。</li>
+</ul>
+<div class="note">目標の読みがマイナスになった時は、標尺の向き（上向き／下向き）と、パスラインでの読みを確認してください。</div>
+</section>
+
+<section id="notice">
+<h2>ご利用にあたって</h2>
+<p>計算結果は目安です。ケガキ・据え付けの前に、<b>図面・現物で必ず確認</b>してください。</p>
+<p>本アプリは個人が開発したもので、計算結果について保証するものではありません。本アプリの利用によって生じた損害（計算結果の誤り、データの消失、機器・設備の不具合などを含む）について、開発者は責任を負いません。ご自身の判断と責任でお使いください。</p>
+<p>入力したデータは、この端末のこのブラウザの中に保存されます。ブラウザのデータを消すと、入力も消えます。</p>
+<h3>ライセンス</h3>
+<p>MIT ライセンスのオープンソースです。著作権表示とライセンスの全文（<a href="LICENSE.txt">LICENSE.txt</a>）を残せば、だれでも自由に使う・直す・配ることができます。「現状のまま」提供され、どんな保証もありません。<br>Copyright (c) 2026 endowz1975</p>
+</section>
+
+</div>
+</body>
+</html>
