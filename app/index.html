@@ -167,7 +167,7 @@ function newData(t){
   if(t==="equal")return {mode:"div",x0:"0",L:"",n:"",a:"0",b:"0",p:""};
   if(t==="circle")return {pcd:"",n:"",ang:"0",cx:"0",cy:"0",dir:"ccw"};
   if(t==="diag")return {X:"",Y:"",D1:"",D2:"",T:"90"};
-  if(t==="level")return {ref:"FL",pl:"",dims:blank2(2),bh:"0",bdir:"down",bs:"",dir:"down",tol:"",pts:blank2(4)};
+  if(t==="level")return {ref:"FL",pl:"1000",dh:"",dims:blank2(1),dir:"down",tol:"",pts:blank2(4)};
   return {mode:"pitch",x0:"0",y0:"0",rows:blank2(5)};
 }
 function newSheet(t){
@@ -479,10 +479,12 @@ function rDiag(d){
     <p class="hint">角度は2本の対角線が交わる角度で、既定は90°です。X・Yを入れると長方形の対角と角度が出ます(角度は鋭角側)。対角1・対角2を入れると、角度から辺の長さを出します。例:X300・Y400 → 対角500。</p>`;
 }
 /* レベル出し
-   設定面の高さ S ＝ パスライン − (パスラインから設定面までの寸法の合計)
-   器械高 IH ＝ 基準点の高さ ＋ 読み（下置き）／ − 読み（上当て＝標尺を逆さにして0を当てる）
-   測定点の高さ ＝ IH − 読み（下置き）／ IH ＋ 読み（上当て）、目標の読みは高さが S になる読み
-   差 ＝ 測定点の高さ − S（＋は高い＝下げる、−は低い＝上げる） */
+   パスライン PL：床からスケールで出して壁・柱に印を付けた基準の線（例 FL+1000）
+   設定面の高さ S ＝ 図面の高さ（床から搬送面など）− 標尺を当てる面までの補正（下へ＋）
+   直尺・標尺を設定面に立て、パスラインの所の目盛りを読む
+     下置き（0が面、上へ増える）：目標の読み＝PL−S、測った面の高さ＝PL−読み
+     上当て（0が面、下へ増える＝面がパスラインより上）：目標の読み＝S−PL、高さ＝PL＋読み
+   差 ＝ 測った高さ − S（＋は高い＝下げる、−は低い＝上げる）。例：目標400で読み398なら2高い */
 function svgDev(items,tol){
   const W=640,H=180,pad=34,top=24,bot=H-44,mid=(top+bot)/2;   // 下は点の名前と−の値の場所
   const mx=Math.max(tol||0,...items.map(p=>Math.abs(p.d)))||1;
@@ -504,11 +506,10 @@ function svgDev(items,tol){
 function rLevel(d){
   const ref=d.ref||"FL";
   const H=v=>v==null||!isFinite(v)?"–":ref+(Math.abs(v)<1e-9?"±":v>0?"+":"−")+fmt(Math.abs(v));
-  const pl=num(d.pl);
+  const pl=num(d.pl),dh=num(d.dh);
   let D=0;d.dims.forEach(r=>{const v=num(r[1]);if(v!=null)D+=v});
-  const S=pl==null?null:pl-D;
-  const bh=num(d.bh)??0,bs=num(d.bs);
-  const IH=bs==null?null:(d.bdir==="up"?bh-bs:bh+bs);
+  const S=dh==null?null:dh-D;
+  const IH=pl;   // パスラインの印が、目盛りを読む高さ
   const up=d.dir==="up";
   const T=(IH==null||S==null)?null:(up?S-IH:IH-S);
   const tol=num(d.tol);
@@ -529,7 +530,7 @@ function rLevel(d){
   const txt=(k,v,ph)=>`<td class="p"><input type="text" data-txt autocomplete="off" data-k="${k}" value="${esc(v)}" placeholder="${ph}" style="text-align:left"></td>`;
   const numIn=(k,v)=>`<td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="${k}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td>`;
   const del=(L,i)=>`<td class="x"><button data-act="delrow" data-list="${L}" data-i="${i}" tabindex="-1" title="この行を削除">×</button></td>`;
-  const dimRows=d.dims.map((r,i)=>`<tr>${txt("dims:"+i+":0",r[0],"例: ローラー半径")}${numIn("dims:"+i+":1",r[1])}${del("dims",i)}</tr>`).join("");
+  const dimRows=d.dims.map((r,i)=>`<tr>${txt("dims:"+i+":0",r[0],"例: ローラー上面→フレーム上面")}${numIn("dims:"+i+":1",r[1])}${del("dims",i)}</tr>`).join("");
   const ptRows=d.pts.map((r,i)=>{const o=rows[i];return `<tr><td class="n">${i+1}</td>${txt("pts:"+i+":0",r[0],"例: 脚"+(i+1))}${numIn("pts:"+i+":1",r[1])}<td class="c hcol">${o?H(o.h):""}</td><td class="r dcol">${o?(o.df>0?"+":"")+fmt(o.df):""}</td><td class="r" style="white-space:nowrap">${o?adj(o.df)+'<div class="hsm">'+H(o.h)+'</div>':""}</td>${del("pts",i)}</tr>`}).join("");
   let sum="";
   if(items.length){
@@ -544,20 +545,18 @@ function rLevel(d){
       <div class="card">${svgDev(items,tol)}</div>`;
   }
   const refs=[["FL","FL(床)"],["GL","GL"],["BM","BM"],["±0","図面の±0"]];
-  const dirs=[["down","下置き(0が下)"],["up","上当て(0が上・逆さ)"]];
-  return `<div class="card grid">${select("高さの基準","ref",ref,refs)}${field("パスラインの高さ","pl",d.pl,"mm")}</div>
-    <table><thead><tr><th style="text-align:left">パスラインから設定面まで(標尺を当てる面)</th><th>寸法</th><th></th></tr></thead><tbody>${dimRows}</tbody></table>
-    <div class="btns"><button class="b" data-act="addrow" data-list="dims">＋ 寸法を追加</button></div>
+  const dirs=[["down","下置き(上へ増える)"],["up","上当て(下へ増える)"]];   // どちらも面に当てる端が0
+  return `<div class="card grid">${select("高さの基準","ref",ref,refs)}${field("パスライン(印を付けた高さ)","pl",d.pl,"mm")}${field("図面の高さ(搬送面など)","dh",d.dh,"mm")}</div>
+    <table><thead><tr><th style="text-align:left">標尺を当てる面までの補正(図面の面から下へ＋・任意)</th><th>寸法</th><th></th></tr></thead><tbody>${dimRows}</tbody></table>
+    <div class="btns"><button class="b" data-act="addrow" data-list="dims">＋ 補正を追加</button></div>
     <div class="card big"><span>設定面の高さ</span><b>${H(S)}</b></div>
-    <div class="card grid">${field("基準点の高さ("+esc(ref)+"から)","bh",d.bh,"mm")}${select("基準点での標尺","bdir",d.bdir||"down",dirs)}${field("基準点での読み","bs",d.bs,"mm")}
-      <div class="f"><span>器械高</span><b>${H(IH)}</b></div></div>
-    <div class="card grid">${select("測定点での標尺","dir",d.dir||"down",dirs)}${field("許容差(±)","tol",d.tol,"mm")}</div>
-    <div class="card big"><span>標尺の目標の読み</span><b>${T==null?"–":fmt(T)+" mm"}</b></div>
-    ${T!=null&&T<0?'<p class="hint" style="color:var(--warn)">目標の読みがマイナスです。標尺の向き(下置き／上当て)と、基準点での読みを確認してください。</p>':""}
+    <div class="card grid">${select("標尺(直尺)の向き","dir",d.dir||"down",dirs)}${field("許容差(±)","tol",d.tol,"mm")}</div>
+    <div class="card big"><span>パスラインでの目標の読み</span><b>${T==null?"–":fmt(T)+" mm"}</b></div>
+    ${T!=null&&T<0?'<p class="hint" style="color:var(--warn)">目標の読みがマイナスです。設定面がパスラインより上なら「上当て」、下なら「下置き」を選んでください。</p>':""}
     <table class="lv"><thead><tr><th>#</th><th style="text-align:left">測定点</th><th>読み</th><th class="hcol">高さ</th><th class="dcol">差</th><th>調整</th><th></th></tr></thead><tbody>${ptRows}</tbody></table>
     ${sum}
     <div class="btns"><button class="b main" data-act="addrow" data-list="pts">＋ 測定点を追加</button>${items.length?'<button class="b" data-act="copy">結果をコピー</button>':""}<button class="b" data-act="clear">全消去</button></div>
-    <p class="hint">寸法は、パスラインから<b>下へ</b>の長さを＋で入れます(設定面がパスラインより上なら−)。<b>25+30</b> の足し算も使えます。差は＋が高い(下げる)、−が低い(上げる・ライナーを足す)です。標尺の「上当て」は、0の端を面に当てて逆さに使う時です。</p>`;
+    <p class="hint">設定面(搬送面など)に直尺・標尺を立てて、<b>パスラインの印の所の目盛り</b>を読みます。例：パスライン1000・図面の高さ600なら目標は400、読みが<b>398なら2高い(下げる)</b>、402なら2低い(上げる)。標尺を搬送面に当てられない時は、当てる面までの寸法を「補正」に入れます(<b>25+30</b> の足し算も可)。</p>`;
 }
 const RENDER={pitch:rPitch,equal:rEqual,circle:rCircle,coord:rCoord,diag:rDiag,level:rLevel};
 
