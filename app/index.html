@@ -45,6 +45,12 @@ select,input[type=text]{font:inherit;color:var(--fg);background:var(--bg);border
 .f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--sub);position:relative}
 .f input,.f select{font-size:17px;text-align:right}
 .f select{text-align:left}
+.f>b{font-size:17px;color:var(--fg);padding:7px 0 6px}
+/* レベル出しの測定点の表：入力欄がつぶれないように。スマホでは「差」を隠す(調整の欄に量が出る) */
+table.lv td.p input{min-width:4.2em}
+table.lv td.p input[data-txt]{min-width:5.5em}
+table.lv .hsm{display:none}
+@media (max-width:560px){table.lv .dcol,table.lv .hcol{display:none}table.lv .hsm{display:block;font-size:11px;color:var(--sub);margin-top:2px}table.lv td.p input[data-txt]{min-width:4.5em}table.lv td.p input{min-width:3.6em}}
 .f i{position:absolute;right:8px;bottom:8px;font-style:normal;font-size:12px;pointer-events:none}
 .f input[data-unit]{padding-right:2.6em}
 .chk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub)}
@@ -151,7 +157,8 @@ const TYPES={
   equal:{label:"等ピッチ",desc:"全長の等分・区画の中心・ピッチ×点数の位置を出す"},
   circle:{label:"円周割り",desc:"PCD上の等分位置を、角度・XY座標・弦長で出す"},
   coord:{label:"座標",desc:"X・Yのピッチ(または座標)から、座標と対角寸法・角度を出す"},
-  diag:{label:"対角",desc:"X・Y、または対角1・対角2と角度(既定90°)から、残りを出す"}
+  diag:{label:"対角",desc:"X・Y、または対角1・対角2と角度(既定90°)から、残りを出す"},
+  level:{label:"レベル出し",desc:"パスラインから設定面の高さと標尺の目標の読みを出し、測定点ごとの上げ下げを出す"}
 };
 const blank=n=>Array.from({length:n},()=>"");
 const blank2=n=>Array.from({length:n},()=>["",""]);
@@ -160,6 +167,7 @@ function newData(t){
   if(t==="equal")return {mode:"div",x0:"0",L:"",n:"",a:"0",b:"0",p:""};
   if(t==="circle")return {pcd:"",n:"",ang:"0",cx:"0",cy:"0",dir:"ccw"};
   if(t==="diag")return {X:"",Y:"",D1:"",D2:"",T:"90"};
+  if(t==="level")return {ref:"FL",pl:"",dims:blank2(2),bh:"0",bdir:"down",bs:"",dir:"down",tol:"",pts:blank2(4)};
   return {mode:"pitch",x0:"0",y0:"0",rows:blank2(5)};
 }
 function newSheet(t){
@@ -470,7 +478,88 @@ function rDiag(d){
     <div class="btns">${res?'<button class="b" data-act="copy">結果をコピー</button>':""}<button class="b" data-act="clear">入力をリセット</button></div>
     <p class="hint">角度は2本の対角線が交わる角度で、既定は90°です。X・Yを入れると長方形の対角と角度が出ます(角度は鋭角側)。対角1・対角2を入れると、角度から辺の長さを出します。例:X300・Y400 → 対角500。</p>`;
 }
-const RENDER={pitch:rPitch,equal:rEqual,circle:rCircle,coord:rCoord,diag:rDiag};
+/* レベル出し
+   設定面の高さ S ＝ パスライン − (パスラインから設定面までの寸法の合計)
+   器械高 IH ＝ 基準点の高さ ＋ 読み（下置き）／ − 読み（上当て＝標尺を逆さにして0を当てる）
+   測定点の高さ ＝ IH − 読み（下置き）／ IH ＋ 読み（上当て）、目標の読みは高さが S になる読み
+   差 ＝ 測定点の高さ − S（＋は高い＝下げる、−は低い＝上げる） */
+function svgDev(items,tol){
+  const W=640,H=180,pad=34,top=24,bot=H-44,mid=(top+bot)/2;   // 下は点の名前と−の値の場所
+  const mx=Math.max(tol||0,...items.map(p=>Math.abs(p.d)))||1;
+  const Y=v=>mid-v/mx*(mid-top);
+  const bw=Math.min(46,(W-2*pad)/items.length*0.6);
+  const X=i=>pad+(i+0.5)*(W-2*pad)/items.length;
+  let s=`<svg class="dia" viewBox="0 0 ${W} ${H}">`;
+  if(tol)s+=`<rect x="${pad}" y="${Y(tol)}" width="${W-2*pad}" height="${Y(-tol)-Y(tol)}" fill="var(--acc)" opacity=".08"/>`;
+  s+=`<line x1="${pad}" y1="${mid}" x2="${W-pad}" y2="${mid}" stroke="currentColor" stroke-width="1.5" opacity=".5"/>`+
+     `<text x="${pad-4}" y="${mid+4}" text-anchor="end" font-size="10" fill="var(--sub)">目標</text>`;
+  items.forEach((p,i)=>{
+    const x=X(i),y=Y(p.d),ok=tol?Math.abs(p.d)<=tol:Math.abs(p.d)<1e-9,col=ok?"var(--acc)":(p.d>0?"var(--warn)":"var(--acc)");
+    s+=`<rect x="${x-bw/2}" y="${Math.min(y,mid)}" width="${bw}" height="${Math.max(1,Math.abs(y-mid))}" fill="${col}" opacity="${ok?.45:.85}" rx="2"/>`+
+       `<text x="${x}" y="${p.d>=0?Math.min(y,mid)-5:Math.max(y,mid)+13}" text-anchor="middle" font-size="11" fill="currentColor">${p.d>0?"+":""}${fmt(p.d)}</text>`+
+       `<text x="${x}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--sub)">${esc(p.t)}</text>`;
+  });
+  return s+"</svg>";
+}
+function rLevel(d){
+  const ref=d.ref||"FL";
+  const H=v=>v==null||!isFinite(v)?"–":ref+(Math.abs(v)<1e-9?"±":v>0?"+":"−")+fmt(Math.abs(v));
+  const pl=num(d.pl);
+  let D=0;d.dims.forEach(r=>{const v=num(r[1]);if(v!=null)D+=v});
+  const S=pl==null?null:pl-D;
+  const bh=num(d.bh)??0,bs=num(d.bs);
+  const IH=bs==null?null:(d.bdir==="up"?bh-bs:bh+bs);
+  const up=d.dir==="up";
+  const T=(IH==null||S==null)?null:(up?S-IH:IH-S);
+  const tol=num(d.tol);
+  const rows=[],items=[];
+  d.pts.forEach((r,i)=>{
+    const rd=num(r[1]);
+    if(rd==null||IH==null||S==null){rows.push(null);return}
+    const h=up?IH+rd:IH-rd,df=h-S;
+    const name=r[0].trim()||String(i+1);
+    rows.push({h,df});items.push({t:name,d:df,r:rd,h});
+  });
+  lastTsv=tsv([["点","読み","高さ","差(+高い/−低い)"]].concat(items.map(p=>[p.t,fmt(p.r),H(p.h),(p.d>0?"+":"")+fmt(p.d)])));
+  const adj=df=>{
+    if(tol!=null&&Math.abs(df)<=tol)return '<span style="color:var(--acc)">✓ OK</span>';
+    if(Math.abs(df)<1e-9)return '<span style="color:var(--acc)">✓ ぴったり</span>';
+    return df>0?`<span style="color:var(--warn)">↓ ${fmt(df)} 下げる</span>`:`<span style="color:var(--acc)">↑ ${fmt(-df)} 上げる</span>`;
+  };
+  const txt=(k,v,ph)=>`<td class="p"><input type="text" data-txt autocomplete="off" data-k="${k}" value="${esc(v)}" placeholder="${ph}" style="text-align:left"></td>`;
+  const numIn=(k,v)=>`<td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="${k}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td>`;
+  const del=(L,i)=>`<td class="x"><button data-act="delrow" data-list="${L}" data-i="${i}" tabindex="-1" title="この行を削除">×</button></td>`;
+  const dimRows=d.dims.map((r,i)=>`<tr>${txt("dims:"+i+":0",r[0],"例: ローラー半径")}${numIn("dims:"+i+":1",r[1])}${del("dims",i)}</tr>`).join("");
+  const ptRows=d.pts.map((r,i)=>{const o=rows[i];return `<tr><td class="n">${i+1}</td>${txt("pts:"+i+":0",r[0],"例: 脚"+(i+1))}${numIn("pts:"+i+":1",r[1])}<td class="c hcol">${o?H(o.h):""}</td><td class="r dcol">${o?(o.df>0?"+":"")+fmt(o.df):""}</td><td class="r" style="white-space:nowrap">${o?adj(o.df)+'<div class="hsm">'+H(o.h)+'</div>':""}</td>${del("pts",i)}</tr>`}).join("");
+  let sum="";
+  if(items.length){
+    const hs=items.map(p=>p.d),mxp=items.reduce((a,b)=>b.d>a.d?b:a),mnp=items.reduce((a,b)=>b.d<a.d?b:a);
+    const avg=hs.reduce((a,b)=>a+b,0)/hs.length;
+    const sg=v=>(v>0?"+":"")+fmt(v);
+    sum=`<div class="card grid">
+      <div class="f"><span>一番高い点</span><b>${esc(mxp.t)}（${sg(mxp.d)}）</b></div>
+      <div class="f"><span>一番低い点</span><b>${esc(mnp.t)}（${sg(mnp.d)}）</b></div>
+      <div class="f"><span>ばらつき(最高−最低)</span><b>${fmt(mxp.d-mnp.d)}</b></div>
+      <div class="f"><span>平均の差</span><b>${sg(avg)}</b></div></div>
+      <div class="card">${svgDev(items,tol)}</div>`;
+  }
+  const refs=[["FL","FL(床)"],["GL","GL"],["BM","BM"],["±0","図面の±0"]];
+  const dirs=[["down","下置き(0が下)"],["up","上当て(0が上・逆さ)"]];
+  return `<div class="card grid">${select("高さの基準","ref",ref,refs)}${field("パスラインの高さ","pl",d.pl,"mm")}</div>
+    <table><thead><tr><th style="text-align:left">パスラインから設定面まで(標尺を当てる面)</th><th>寸法</th><th></th></tr></thead><tbody>${dimRows}</tbody></table>
+    <div class="btns"><button class="b" data-act="addrow" data-list="dims">＋ 寸法を追加</button></div>
+    <div class="card big"><span>設定面の高さ</span><b>${H(S)}</b></div>
+    <div class="card grid">${field("基準点の高さ("+esc(ref)+"から)","bh",d.bh,"mm")}${select("基準点での標尺","bdir",d.bdir||"down",dirs)}${field("基準点での読み","bs",d.bs,"mm")}
+      <div class="f"><span>器械高</span><b>${H(IH)}</b></div></div>
+    <div class="card grid">${select("測定点での標尺","dir",d.dir||"down",dirs)}${field("許容差(±)","tol",d.tol,"mm")}</div>
+    <div class="card big"><span>標尺の目標の読み</span><b>${T==null?"–":fmt(T)+" mm"}</b></div>
+    ${T!=null&&T<0?'<p class="hint" style="color:var(--warn)">目標の読みがマイナスです。標尺の向き(下置き／上当て)と、基準点での読みを確認してください。</p>':""}
+    <table class="lv"><thead><tr><th>#</th><th style="text-align:left">測定点</th><th>読み</th><th class="hcol">高さ</th><th class="dcol">差</th><th>調整</th><th></th></tr></thead><tbody>${ptRows}</tbody></table>
+    ${sum}
+    <div class="btns"><button class="b main" data-act="addrow" data-list="pts">＋ 測定点を追加</button>${items.length?'<button class="b" data-act="copy">結果をコピー</button>':""}<button class="b" data-act="clear">全消去</button></div>
+    <p class="hint">寸法は、パスラインから<b>下へ</b>の長さを＋で入れます(設定面がパスラインより上なら−)。<b>25+30</b> の足し算も使えます。差は＋が高い(下げる)、−が低い(上げる・ライナーを足す)です。標尺の「上当て」は、0の端を面に当てて逆さに使う時です。</p>`;
+}
+const RENDER={pitch:rPitch,equal:rEqual,circle:rCircle,coord:rCoord,diag:rDiag,level:rLevel};
 
 /* ---------- 描画 ---------- */
 let rendering=false,pendingFocus=null,anim="";
@@ -505,6 +594,7 @@ function setK(k,v){
   if(k==="name")sh.name=v;
   else if((m=k.match(/^r:(\d+)$/)))d.rows[+m[1]]=v;
   else if((m=k.match(/^c:(\d+):(\d)$/)))d.rows[+m[1]][+m[2]]=v;
+  else if((m=k.match(/^(dims|pts):(\d+):(\d)$/)))d[m[1]][+m[2]][+m[3]]=v;
   else d[k]=v;
 }
 function commitExpand(k){
@@ -524,10 +614,11 @@ function commitExpand(k){
   }
   return null;
 }
-function addRow(){
+function addRow(list){
   const sh=cur(),d=sh.data;
   if(sh.type==="pitch"){d.rows.push("");pendingFocus="r:"+(d.rows.length-1)}
   else if(sh.type==="coord"){d.rows.push(["",""]);pendingFocus="c:"+(d.rows.length-1)+":0"}
+  else if(sh.type==="level"&&(list==="dims"||list==="pts")){d[list].push(["",""]);pendingFocus=list+":"+(d[list].length-1)+":0"}
   else return;
   save();render();
 }
@@ -559,11 +650,20 @@ view.addEventListener("keydown",e=>{
     if(ex){pendingFocus=ex;save();render();return}
     const list=[...view.querySelectorAll('input[type=text][data-k]:not([data-k=name])')];
     const i=list.indexOf(t);
+    // レベル出しは「設定面まで」と「測定点」の2つの表：それぞれの最後の欄で Enter なら、その表に行を足す
+    const lm=k.match(/^(dims|pts):(\d+):(\d)$/);
+    if(lm){
+      const rows=cur().data[lm[1]];
+      if(+lm[2]===rows.length-1&&+lm[3]===1){addRow(lm[1]);return}
+    }
     if(i>=0&&i<list.length-1)list[i+1].focus();
     else if(/^[rc]:/.test(k))addRow();
     else t.blur();
   }else if(e.key==="Backspace"&&t.value===""){
     const d=cur().data;let m;
+    if((m=k.match(/^(dims|pts):(\d+):(\d)$/))&&d[m[1]].length>1&&d[m[1]][+m[2]].every(v=>v==="")){
+      e.preventDefault();const i=+m[2];d[m[1]].splice(i,1);pendingFocus=m[1]+":"+Math.max(0,i-1)+":"+m[3];save();render();return;
+    }
     if((m=k.match(/^r:(\d+)$/))&&d.rows.length>1){
       e.preventDefault();const i=+m[1];d.rows.splice(i,1);pendingFocus="r:"+Math.max(0,i-1);save();render();
     }else if((m=k.match(/^c:(\d+):(\d)$/))&&d.rows.length>1&&d.rows[+m[1]].every(v=>v==="")){
@@ -577,10 +677,10 @@ document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-act]");if(!b)return;
   const a=b.dataset.act,sh=cur();
   if(a==="delrow"){
-    const i=+b.dataset.i;sh.data.rows.splice(i,1);
-    if(!sh.data.rows.length)sh.data.rows=sh.type==="pitch"?blank(1):blank2(1);
+    const i=+b.dataset.i,L=b.dataset.list||"rows";sh.data[L].splice(i,1);
+    if(!sh.data[L].length)sh.data[L]=sh.type==="pitch"?blank(1):blank2(1);
     save();render();
-  }else if(a==="addrow")addRow();
+  }else if(a==="addrow")addRow(b.dataset.list);
   else if(a==="clear"){
     const dirty=JSON.stringify(sh.data)!==JSON.stringify(newData(sh.type));
     if(dirty&&!await ask("このシートの入力をすべて消しますか?","消去"))return;
@@ -609,7 +709,7 @@ function placeKb(){
   const h=kb.offsetHeight||44;
   kb.style.top=(vv?vv.offsetTop+vv.height-h:innerHeight-h)+"px";
 }
-const isNumIn=el=>el&&el.tagName==="INPUT"&&el.type==="text"&&el.dataset.k&&el.dataset.k!=="name";
+const isNumIn=el=>el&&el.tagName==="INPUT"&&el.type==="text"&&el.dataset.k&&el.dataset.k!=="name"&&!("txt" in el.dataset);
 view.addEventListener("focusin",e=>{if(isNumIn(e.target)){kb.classList.add("on");placeKb()}});
 view.addEventListener("focusout",()=>setTimeout(()=>{if(!isNumIn(document.activeElement))kb.classList.remove("on")},200));
 if(vv){vv.addEventListener("resize",placeKb);vv.addEventListener("scroll",placeKb)}
