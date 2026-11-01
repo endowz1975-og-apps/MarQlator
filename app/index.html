@@ -418,7 +418,7 @@ function rCoord(d){
   outs.forEach((o,i)=>{if(o)dist.push([i+1,fmt(Math.hypot(o.dx,o.dy)),ang(o.dx,o.dy),
     (o.x===R.x&&o.y===R.y)?"":fmt(Math.hypot(o.x-R.x,o.y-R.y)),ang(o.x-R.x,o.y-R.y)])});
   lastTsv=tsv([["#","X","Y"]].concat(outs.map((o,i)=>o?[i+1,fmt(o.x),fmt(o.y)]:null).filter(Boolean)));
-  const inp=(i,j,v)=>`<td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="c:${i}:${j}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td>`;
+  const inp=(i,j,v)=>`<td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="c:${i}:${j}" placeholder="${(abs?["X","Y"]:["ΔX","ΔY"])[j]}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td>`;
   const trs=d.rows.map((r,i)=>{
     const o=outs[i];
     return `<tr><td class="n">${i+1}</td>${inp(i,0,r[0])}${inp(i,1,r[1])}<td class="o">${o?fmt(abs?o.dx:o.x):""}</td><td class="o">${o?fmt(abs?o.dy:o.y):""}</td><td class="x"><button data-act="delrow" data-i="${i}" tabindex="-1" title="この行を削除">×</button></td></tr>`;
@@ -611,12 +611,12 @@ function rLevel(d){
     return df>0?`<span style="color:var(--warn)">↓ ${fmt(df)} 下げる</span>`:`<span style="color:var(--acc)">↑ ${fmt(-df)} 上げる</span>`;
   };
   const txt=(k,v,ph)=>`<td class="p"><input type="text" data-txt autocomplete="off" data-k="${k}" value="${esc(v)}" placeholder="${ph}" style="text-align:left"></td>`;
-  const numIn=(k,v)=>`<td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="${k}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td>`;
+  const numIn=(k,v,ph)=>`<td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="${k}" placeholder="${ph||""}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td>`;
   const del=(L,i)=>`<td class="x"><button data-act="delrow" data-list="${L}" data-i="${i}" tabindex="-1" title="この行を削除">×</button></td>`;
-  const dimRows=d.dims.map((r,i)=>`<tr>${txt("dims:"+i+":0",r[0],"例: ローラー上面→フレーム上面")}${numIn("dims:"+i+":1",r[1])}${del("dims",i)}</tr>`).join("");
+  const dimRows=d.dims.map((r,i)=>`<tr>${txt("dims:"+i+":0",r[0],"例: ローラー上面→フレーム上面")}${numIn("dims:"+i+":1",r[1],"補正")}${del("dims",i)}</tr>`).join("");
   const ptRows=d.pts.map((r,i)=>{const o=rows[i],isRef=byPoint&&i===refIdx;
     const a=isRef?'<span style="color:var(--sub)">◎ 基準</span>':(o?adj(o.df):"");
-    return `<tr${isRef?' class="base"':""}><td class="n">${i+1}</td>${txt("pts:"+i+":0",r[0],"例: 脚"+(i+1))}${numIn("pts:"+i+":1",r[1])}<td class="c hcol">${o?H(o.h):""}</td><td class="r dcol">${o?(o.df>0?"+":"")+fmt(o.df):""}</td><td class="r" style="white-space:nowrap">${a}${o?'<div class="hsm">'+H(o.h)+'</div>':""}</td>${del("pts",i)}</tr>`}).join("");
+    return `<tr${isRef?' class="base"':""}><td class="n">${i+1}</td>${txt("pts:"+i+":0",r[0],"例: 脚"+(i+1))}${numIn("pts:"+i+":1",r[1],"読み")}<td class="c hcol">${o?H(o.h):""}</td><td class="r dcol">${o?(o.df>0?"+":"")+fmt(o.df):""}</td><td class="r" style="white-space:nowrap">${a}${o?'<div class="hsm">'+H(o.h)+'</div>':""}</td>${del("pts",i)}</tr>`}).join("");
   let sum="";
   if(items.length){
     const hs=items.map(p=>p.d),mxp=items.reduce((a,b)=>b.d>a.d?b:a),mnp=items.reduce((a,b)=>b.d<a.d?b:a);

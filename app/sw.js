@@ -1,4 +1,4 @@
-const C="kegaki-calc-v7";
+const C="kegaki-calc-v8";
 const FILES=["./","./index.html","./manifest.webmanifest","./icon.svg","./cat.webp","./manual.html","./LICENSE.txt"];
 // 新しい版は待機させ、画面の「更新」で切り替える
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)))});
