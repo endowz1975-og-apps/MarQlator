@@ -328,25 +328,30 @@ function svgXY(pts,box,ref){
 let lastTsv="";
 // 行ごとのコメント(rows と同じ長さの配列で持つ)
 function pnotes(d){if(!Array.isArray(d.notes))d.notes=[];while(d.notes.length<d.rows.length)d.notes.push("");d.notes.length=d.rows.length;return d.notes}
+function unotes(d){if(!Array.isArray(d.upn))d.upn=[];while(d.upn.length<d.up.length)d.upn.push("");d.upn.length=d.up.length;return d.upn}
 const noteIn=(k,v,ph)=>`<input type="text" data-txt data-skip autocomplete="off" data-k="${k}" value="${esc(v||"")}" placeholder="${ph}">`;
 function rPitch(d){
   const notes=pnotes(d);
   const s=num(d.start)??0;
   let acc=s;const cums=[],ok=[];
   d.rows.forEach(v=>{const x=val(v);const good=x!==null&&!isNaN(x);if(good)acc+=x;ok.push(good);cums.push(acc)});
+  const up=Array.isArray(d.up)?d.up:null,un=up?unotes(d):[],ucums=[],uok=[];
+  if(up){let a=s;up.forEach(v=>{const x=val(v);const good=x!==null&&!isNaN(x);if(good)a-=x;uok.push(good);ucums.push(a)})}
   const last=acc,pts=[{v:s,t:"基準"}],rows=[];
+  if(up)up.forEach((v,i)=>{if(uok[i]){pts.push({v:ucums[i],t:un[i].trim()?un[i].trim().slice(0,8):"-"+(i+1)});rows.unshift(["-"+(i+1),un[i].trim(),fmt(ucums[i]),fmt(last-ucums[i])])}});
   d.rows.forEach((v,i)=>{if(ok[i]){pts.push({v:cums[i],t:notes[i].trim()?notes[i].trim().slice(0,8):String(i+1)});rows.push([i+1,notes[i].trim(),fmt(cums[i]),fmt(last-cums[i])])}});
   lastTsv=tsv(rows.map(r=>[r[0],r[1],r[2]]));
+  const upTrs=up?up.map((v,i)=>`<tr class="up"><td class="n">-${i+1}</td><td class="m">${noteIn("un:"+i,un[i],"コメント")}</td><td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="u:${i}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td><td class="c">${uok[i]?fmt(ucums[i]):""}</td>${d.rev?`<td class="r">${uok[i]?fmt(last-ucums[i]):""}</td>`:""}<td class="x"><button data-act="delrow" data-list="up" data-i="${i}" tabindex="-1" title="この行を削除">×</button></td></tr>`).reverse().join(""):"";
   const trs=d.rows.map((v,i)=>`<tr><td class="n">${i+1}</td><td class="m">${noteIn("n:"+i,notes[i],"コメント")}</td><td class="p"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-k="r:${i}" value="${esc(v)}"${v!==""&&isNaN(val(v))?' class="bad"':""}></td><td class="c">${ok[i]?fmt(cums[i]):""}</td>${d.rev?`<td class="r">${ok[i]?fmt(last-cums[i]):""}</td>`:""}<td class="x"><button data-act="delrow" data-i="${i}" tabindex="-1" title="この行を削除">×</button></td></tr>`).join("");
   return `<div class="card grid">${field("基準位置","start",d.start,"mm")}
       <label class="chk" style="align-self:end"><input type="checkbox" data-k="rev"${d.rev?" checked":""}> 反対側からも表示</label></div>
     ${d.rev?`<p class="hint">「反対側から」は、<b>最後の行の位置${pts.length>1?`（今は ${fmt(last)}）`:""}を 0</b> として測った値です。材料の端面から測りたい時は、<b>最後の行に端面までの長さ</b>を入れてください。</p>`:""}
     <table><thead><tr><th>#</th><th style="text-align:left">コメント</th><th>ピッチ</th><th>累積(基準から)</th>${d.rev?"<th>反対側から</th>":""}<th></th></tr></thead>
-    <tbody><tr class="base"><td class="n">0</td><td class="m">${noteIn("bnote",d.bnote,"基準のコメント")}</td><td class="p" style="text-align:right;color:var(--sub);padding-right:12px">基準</td><td class="c">${fmt(s)}</td>${d.rev?`<td class="r">${pts.length>1?fmt(last-s):""}</td>`:""}<td class="x"></td></tr>${trs}</tbody></table>
+    <tbody><tr class="addup"><td colspan="${d.rev?6:5}"><button class="b" data-act="addrow" data-list="up" style="width:100%;padding:6px;font-size:13px">＋ 上に行を追加(基準から上へ離れる)</button></td></tr>${upTrs}<tr class="base"><td class="n">0</td><td class="m">${noteIn("bnote",d.bnote,"基準のコメント")}</td><td class="p" style="text-align:right;color:var(--sub);padding-right:12px">基準</td><td class="c">${fmt(s)}</td>${d.rev?`<td class="r">${pts.length>1?fmt(last-s):""}</td>`:""}<td class="x"></td></tr>${trs}</tbody></table>
     <div class="card big"><span>全長(基準→最後)</span><b>${fmt(last)} mm</b></div>
     <div class="card">${pts.length>1?svgLine(pts):'<div class="empty">ピッチを入れると図が出ます</div>'}</div>
     <div class="btns"><button class="b main" data-act="addrow">＋ 行を追加</button><button class="b" data-act="copy">累積をコピー</button><button class="b" data-act="clear">全消去</button></div>
-    <p class="hint">Enterで次の行へ。空の行でBackspaceを押すとその行を削除。<b>25+30</b> の足し算、<b>100x5</b>(100を5行)、スペース区切りの貼り付け(100 50 50)が使えます。</p>`;
+    <p class="hint">基準の<b>上</b>にも行を足せます。上側のピッチは<b>プラスの数値</b>で、基準から離れる向きに足します(基準1000の両側に振り分ける時など)。最初の行にマイナスを入れても上側に入ります。Enterで次の行へ。空の行でBackspaceを押すとその行を削除。<b>25+30</b> の足し算、<b>100x5</b>(100を5行)、スペース区切りの貼り付け(100 50 50)が使えます。</p>`;
 }
 function rEqual(d){
   const x0=num(d.x0)??0,a=num(d.a)??0,b=num(d.b)??0,L=num(d.L),p=num(d.p);
@@ -693,12 +698,35 @@ function setK(k,v){
   if(k==="name")sh.name=v;
   else if((m=k.match(/^r:(\d+)$/)))d.rows[+m[1]]=v;
   else if((m=k.match(/^n:(\d+)$/)))pnotes(d)[+m[1]]=v;
+  else if((m=k.match(/^u:(\d+)$/)))d.up[+m[1]]=v;
+  else if((m=k.match(/^un:(\d+)$/)))unotes(d)[+m[1]]=v;
   else if((m=k.match(/^c:(\d+):(\d)$/)))d.rows[+m[1]][+m[2]]=v;
   else if((m=k.match(/^(dims|pts):(\d+):(\d)$/)))d[m[1]][+m[2]][+m[3]]=v;
   else d[k]=v;
 }
+function moveNeg(k){
+  const d=cur().data;
+  if(k!=="r:0"||cur().type!=="pitch")return null;
+  if(d.rows.slice(1).some(v=>String(v).trim()!==""))return null;
+  const p=expand(d.rows[0])||[d.rows[0]];
+  if(!p.every(v=>String(v).trim().startsWith("-")&&val(v)<0))return null;
+  if(!Array.isArray(d.up))d.up=[];
+  unotes(d);
+  while(d.up.length&&String(d.up[d.up.length-1]).trim()==="")d.up.pop();
+  d.up.push(...p.map(v=>String(Math.round(-val(v)*1e6)/1e6)));d.up.push("");unotes(d);
+  d.rows[0]="";
+  return "u:"+(d.up.length-1);
+}
+function commitAny(k){return moveNeg(k)||commitExpand(k)}
 function commitExpand(k){
   const d=cur().data;let m;
+  if((m=k.match(/^u:(\d+)$/))){
+    const i=+m[1],p=expand(d.up[i]);if(!p)return null;
+    const nt=unotes(d);nt.splice(i,1,nt[i],...Array(p.length-1).fill(""));
+    d.up.splice(i,1,...p);
+    const ni=i+p.length;if(ni>=d.up.length)d.up.push("");unotes(d);
+    return "u:"+ni;
+  }
   if((m=k.match(/^r:(\d+)$/))){
     const i=+m[1],p=expand(d.rows[i]);if(!p)return null;
     const nt=pnotes(d);nt.splice(i,1,nt[i],...Array(p.length-1).fill(""));
@@ -717,7 +745,8 @@ function commitExpand(k){
 }
 function addRow(list){
   const sh=cur(),d=sh.data;
-  if(sh.type==="pitch"){d.rows.push("");pnotes(d);pendingFocus="r:"+(d.rows.length-1)}
+  if(sh.type==="pitch"&&list==="up"){if(!Array.isArray(d.up))d.up=[];d.up.push("");unotes(d);pendingFocus="u:"+(d.up.length-1)}
+  else if(sh.type==="pitch"){d.rows.push("");pnotes(d);pendingFocus="r:"+(d.rows.length-1)}
   else if(sh.type==="coord"){d.rows.push(["",""]);pendingFocus="c:"+(d.rows.length-1)+":0"}
   else if(sh.type==="level"&&(list==="dims"||list==="pts")){d[list].push(["",""]);pendingFocus=list+":"+(d[list].length-1)+":0"}
   else return;
@@ -740,16 +769,19 @@ view.addEventListener("focusin",e=>{const t=e.target;if(t.tagName==="INPUT"&&t.t
 view.addEventListener("focusout",e=>{
   if(rendering)return;
   const k=e.target.dataset&&e.target.dataset.k;
-  if(k&&commitExpand(k)){save();render()}
+  if(k&&commitAny(k)){save();render()}
 });
 view.addEventListener("keydown",e=>{
   const t=e.target,k=t.dataset&&t.dataset.k;
   if(!k||t.tagName!=="INPUT")return;
   if(e.key==="Enter"){
     e.preventDefault();
-    const ex=commitExpand(k);
+    const ex=commitAny(k);
     if(ex){pendingFocus=ex;save();render();return}
+    let um=k.match(/^u:(\d+)$/);
+    if(um){const d=cur().data,i=+um[1];if(i>=d.up.length-1)addRow("up");else{view.querySelector('[data-k="u:'+(i+1)+'"]').focus()}return}
     if(k.startsWith("n:")){const p=view.querySelector('[data-k="r:'+k.slice(2)+'"]');if(p)p.focus();return}
+    if(k.startsWith("un:")){const p=view.querySelector('[data-k="u:'+k.slice(3)+'"]');if(p)p.focus();return}
     const list=[...view.querySelectorAll('input[type=text][data-k]:not([data-k=name]):not([data-skip])')];
     const i=list.indexOf(t);
     // レベル出しは「設定面まで」と「測定点」の2つの表：それぞれの最後の欄で Enter なら、その表に行を足す
@@ -765,6 +797,11 @@ view.addEventListener("keydown",e=>{
     const d=cur().data;let m;
     if((m=k.match(/^(dims|pts):(\d+):(\d)$/))&&d[m[1]].length>1&&d[m[1]][+m[2]].slice(0,2).every(v=>v==="")){   // 3つ目(四角の中のマス)は見ない
       e.preventDefault();const i=+m[2];d[m[1]].splice(i,1);pendingFocus=m[1]+":"+Math.max(0,i-1)+":"+m[3];save();render();return;
+    }
+    if((m=k.match(/^u:(\d+)$/))&&!(unotes(d)[+m[1]]||"").trim()){
+      e.preventDefault();const i=+m[1];unotes(d).splice(i,1);d.up.splice(i,1);
+      if(!d.up.length){delete d.up;delete d.upn;pendingFocus="r:0"}else pendingFocus="u:"+Math.max(0,i-1);
+      save();render();return;
     }
     if((m=k.match(/^r:(\d+)$/))&&d.rows.length>1&&!(pnotes(d)[+m[1]]||"").trim()){
       e.preventDefault();const i=+m[1];pnotes(d).splice(i,1);d.rows.splice(i,1);pendingFocus="r:"+Math.max(0,i-1);save();render();
@@ -802,6 +839,11 @@ document.addEventListener("click",async e=>{
   if(a==="planarr"){planArrange(sh.data,b.dataset.mode);planSel=-1;save();render();return}
   if(a==="delrow"){
     const i=+b.dataset.i,L=b.dataset.list||"rows";
+    if(sh.type==="pitch"&&L==="up"){
+      unotes(sh.data).splice(i,1);sh.data.up.splice(i,1);
+      if(!sh.data.up.length){delete sh.data.up;delete sh.data.upn}
+      save();render();return;
+    }
     if(sh.type==="pitch"&&L==="rows")pnotes(sh.data).splice(i,1);
     sh.data[L].splice(i,1);
     if(!sh.data[L].length){sh.data[L]=sh.type==="pitch"?blank(1):blank2(1);if(sh.type==="pitch")sh.data.notes=blank(1)}
