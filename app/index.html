@@ -25,6 +25,9 @@ main{max-width:720px;margin:0 auto;padding:10px 16px 80px}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .cat{height:44px;width:auto;flex:none}
 .top label{font-size:13px;color:var(--sub);display:flex;gap:6px;align-items:center}
+.top>.b,.top label{white-space:nowrap;flex:none}
+@media (max-width:420px){.top{gap:5px}.top>.b{padding:4px 8px!important}.top label{gap:3px}.brand{gap:6px}}
+@media (max-width:360px){.top{flex-wrap:wrap;row-gap:6px}.brand{flex:1 1 100%}}
 select,input[type=text]{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
 #chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;position:relative}
 #chips::-webkit-scrollbar{display:none}
@@ -133,6 +136,7 @@ dialog h2{font-size:16px;margin:0 0 10px}
   <div class="top">
     <div class="brand"><img class="cat" src="cat.webp" alt="" width="38" height="44"><h1>MarQlator<small>Marking Position Calculator</small></h1></div>
     <a class="b" href="manual.html" style="margin-left:auto;padding:4px 12px;font-size:14px;text-decoration:none">使い方</a>
+    <button class="b" id="fileBtn" style="padding:4px 12px;font-size:14px">ファイル</button>
     <button class="b" id="padBtn" style="padding:4px 12px;font-size:14px">テンキー</button>
     <label>小数 <select id="dec"><option value="0">0桁</option><option value="1">1桁</option><option value="2">2桁</option><option value="3">3桁</option></select></label>
   </div>
@@ -147,6 +151,16 @@ dialog h2{font-size:16px;margin:0 0 10px}
   <div id="opts"></div>
   <button class="b" id="dlgClose" style="width:100%">キャンセル</button>
 </dialog>
+<dialog id="fdlg">
+  <h2>ファイル（.mqnyar）</h2>
+  <div id="fopts">
+    <button class="opt" data-file="save"><b>全シートを保存</b><span>いまのシートをすべて、1つの .mqnyar ファイルに保存する</span></button>
+    <button class="opt" data-file="open"><b>開く</b><span>ファイルのシートで、いまのシートを置き換える</span></button>
+    <button class="opt" data-file="add"><b>追加で開く</b><span>ファイルのシートを、いまのシートの後ろに足す</span></button>
+  </div>
+  <button class="b" id="fdlgClose" style="width:100%">キャンセル</button>
+</dialog>
+<input type="file" id="fileIn" hidden>
 <div id="pad"><div id="padh"><span>テンキー</span><button id="padClose" title="閉じる">×</button></div>
   <div id="padKeys">
     <button data-ins="7">7</button><button data-ins="8">8</button><button data-ins="9">9</button><button data-ins="⌫" class="op">⌫</button>
@@ -165,6 +179,7 @@ dialog h2{font-size:16px;margin:0 0 10px}
 </dialog>
 <div id="toast"></div>
 
+<script src="nyar.js"></script>
 <script>
 const KEY="kegaki-calc-v2";
 const TYPES={
@@ -210,16 +225,17 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),1400)}
 
 // ブラウザ標準のconfirmの代わり
-function ask(msg,okLabel){
+function ask(msg,okLabel,note){
   return new Promise(res=>{
     const d=$("#cdlg");
     $("#cmsg").textContent=msg;$("#cyes").textContent=okLabel||"削除";
+    $("#cno").hidden=!!note;$("#cyes").style.cssText=note?"":"background:var(--warn);border-color:var(--warn);color:#fff";
     const done=v=>{d.removeEventListener("close",onClose);$("#cyes").onclick=$("#cno").onclick=null;if(d.open)d.close();res(v)};
     const onClose=()=>done(false);
     d.addEventListener("close",onClose);
     $("#cyes").onclick=()=>done(true);
     $("#cno").onclick=()=>done(false);
-    d.showModal();$("#cno").focus();
+    d.showModal();(note?$("#cyes"):$("#cno")).focus();
   });
 }
 
@@ -871,6 +887,60 @@ $("#dlgClose").onclick=()=>$("#dlg").close();
 $("#dec").onchange=e=>{st.dec=+e.target.value;save();render()};
 $("#prev").onclick=()=>go(st.cur-1);
 $("#next").onclick=()=>go(st.cur+1);
+// ファイル: Ore-Apps 共通の Nyar 形式（nyar.js）、拡張子 .mqnyar。ブラウザ内の自動保存とは別に、シートを持ち運ぶためのもの
+const nyarApp="marqlator";
+let fileMode="add";
+$("#fileIn").accept=Nyar.accept(nyarApp);
+$("#fileBtn").onclick=()=>$("#fdlg").showModal();
+$("#fdlgClose").onclick=()=>$("#fdlg").close();
+$("#fopts").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-file]");if(!b)return;
+  $("#fdlg").close();
+  if(b.dataset.file==="save"){
+    const d=new Date(),p=n=>String(n).padStart(2,"0");
+    const name="MarQlator_"+d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+    Nyar.save(name+Nyar.ext(nyarApp),await Nyar.build(nyarApp,{app:"MarQlator",version:1,dec:st.dec,cur:st.cur,sheets:st.sheets}));
+    toast("保存しました");
+  }else{fileMode=b.dataset.file;$("#fileIn").value="";$("#fileIn").click()}
+});
+$("#fileIn").onchange=e=>{const f=e.target.files[0];if(f)openFile(f,fileMode)};
+// 中身を確かめて、知らない種類のシートは外し、欠けている欄は空欄で補う
+function sheetsOf(m){
+  if(!m||!Array.isArray(m.sheets))throw Error("format");
+  const out=[];
+  for(const s of m.sheets){
+    if(!s||!TYPES[s.type]||typeof s.data!=="object"||!s.data)continue;
+    out.push({type:s.type,name:typeof s.name==="string"?s.name:TYPES[s.type].label,data:Object.assign(newData(s.type),s.data)});
+  }
+  if(!out.length)throw Error("format");
+  return out;
+}
+async function openFile(f,mode){
+  let m;
+  try{
+    const n=await Nyar.read(f,[nyarApp]);
+    if(!n)throw Error("format");
+    m=JSON.parse(n.manifest);
+    m.sheets=sheetsOf(m);
+  }catch(err){
+    if(Nyar.isOtherApp(err))Nyar.showOtherApp(err);
+    else await ask("「"+f.name+"」は読み込めません。MarQlator で保存した .mqnyar ファイルか確認してください。","閉じる",true);
+    return;
+  }
+  if(mode==="open"){
+    if(!await ask("いまのシート（"+st.sheets.length+"枚）を、「"+f.name+"」のシート（"+m.sheets.length+"枚）で置き換えますか?","置き換え"))return;
+    st.sheets=m.sheets;st.cur=Math.min(Math.max(0,m.cur|0),st.sheets.length-1);
+    if([0,1,2,3].includes(m.dec))st.dec=m.dec;
+  }else{
+    st.cur=st.sheets.length;st.sheets.push(...m.sheets);
+  }
+  anim="sr";save();render();window.scrollTo(0,0);
+  toast((mode==="open"?"開きました":"追加しました")+"（"+m.sheets.length+"枚）");
+}
+// インストールしたアプリで .mqnyar をダブルクリックしたとき: いまのシートは残して後ろに足す
+if("launchQueue" in window)launchQueue.setConsumer(async p=>{
+  for(const h of p.files||[])await openFile(await h.getFile(),"add");
+});
 // スマホの数字キーボードに無い ± ＋ − × を入れる補助バー
 const kb=$("#kb"),vv=window.visualViewport;
 function placeKb(){
